@@ -177,7 +177,9 @@
             "root": "cloud/index",
             "pages": [
               "cloud/vs-opensource",
+              "cloud/code-interpreter",
               "cloud/quickstart",
+              "cloud/agent-runtime",
               "cloud/api-keys"
             ]
           },

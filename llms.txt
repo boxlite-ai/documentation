@@ -88,9 +88,11 @@
 ## BoxLite Cloud
 
 ### Getting started
-- [BoxLite Cloud](/cloud/index.md): The managed cloud for AI agents — compute, a filesystem that outlives the box, a public URL, and hardware isolation around all of it, from a…
-- [BoxLite Cloud vs open source](/cloud/vs-opensource.md): Every difference between self-hosted BoxLite and BoxLite Cloud — entry point, auth, exec shape, storage, lifecycle, images, and billing — pl…
-- [Run untrusted code on BoxLite Cloud](/cloud/quickstart.md): Create an API key, point the SDK at BoxLite Cloud, and run a command inside a hardware-isolated box — no local virtualization, no daemon, th…
+- [BoxLite Cloud](/cloud/index.md): A full-stack cloud for agents, from code interpreter and CI jobs to long-running agents and hosted applications.
+- [BoxLite Cloud vs open source](/cloud/vs-opensource.md): Compare the sandbox primitives in open-source BoxLite with the compute, storage, networking, and platform primitives in BoxLite Cloud.
+- [Give your agent a Cloud code interpreter](/cloud/code-interpreter.md): Let a model generate Python, execute it in a temporary Cloud box, return the result to the model, and clean up.
+- [Deploy your first application on BoxLite Cloud](/cloud/quickstart.md): Deploy an application to Cloud, expose it at a public HTTPS URL, and update it in place using a Python report app as your first example.
+- [Host your personal agent on BoxLite Cloud](/cloud/agent-runtime.md): Deploy Hermes as your cloud agent, give it tasks over HTTPS, and keep its workspace between requests.
 - [API keys and authentication](/cloud/api-keys.md): Create a BoxLite Cloud API key, hand it to the SDK, CLI, or curl through the environment, and rotate it without downtime.
 
 ### MCP

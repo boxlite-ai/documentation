@@ -11,7 +11,7 @@ A box loses everything on its disk when it is destroyed. A volume does not. Moun
 A volume has a server-assigned `id` and a `name`, and **either one mounts it** — so a worker can mount `("training-data", "/data")` without ever looking up an id.
 
 <Note>
-Managed volumes need a **REST runtime**. A local runtime has no volume backend to resolve a reference against.
+Cloud volumes belong to your Cloud organization and are accessed through a **REST runtime**. Local named volumes use storage on your execution host; they do not resolve Cloud volume IDs.
 </Note>
 
 ## In this section

@@ -1,306 +1,416 @@
 ---
-title: "Run untrusted code on BoxLite Cloud"
-sidebarTitle: "Quickstart"
-description: "Create an API key, point the SDK at BoxLite Cloud, and run a command inside a hardware-isolated box — no local virtualization, no daemon, three steps."
+title: "Deploy your first application on BoxLite Cloud"
+sidebarTitle: "Cloud deployment quickstart"
+description: "Deploy an application to Cloud, expose it at a public HTTPS URL, and update it in place using a Python report app as your first example."
 ---
 
-BoxLite Cloud runs your boxes on BoxLite's own resource pool, so the machine that calls the API needs nothing but a URL and an API key. Untrusted code still lands inside a microVM with hardware-level isolation — you no longer operate the hypervisor underneath it.
+**Deploy your first application to BoxLite Cloud, make it publicly accessible, and update it in place.** You will use a small Python sales-report app to follow the full deployment journey: create its environment, run the application, expose an HTTPS URL, and publish an update. The application keeps running after your local script exits.
 
-## Prerequisites
+Use this pattern to share an agent-generated report, internal tool, or application without keeping your laptop online.
 
-| Prerequisite | Notes |
-|---|---|
-| A BoxLite Cloud account | Sign in to the console at `https://app.boxlite.ai`. |
-| An API key | Created in the console — step 1 below. |
-| Python 3, Node, or `curl` + `jq` | Whichever tab you follow in step 3. |
+Your first report shows **3 orders totaling \$72**. Add another order, rerun the task, and refresh the same URL to see **4 orders totaling \$104**.
 
-<Steps>
+```text
+Create an environment → Deploy the app → Expose an HTTPS URL → Publish an update
+```
 
-<Step title="Create an API key">
+The report task is temporary; the HTTP service keeps running after it finishes. This guide uses ordinary Python so you can complete the journey with just a Cloud API key. An agent can use the same operations to generate, test, and publish its work.
 
-In the console, open **API Keys** and click **Create Key**. Give it a name such as `sdk-quickstart` and leave **Expires** at its default of `No expiration` while you are exploring.
+## 1. Connect to Cloud
 
-The key looks like `blk_live_...` and is shown in full exactly once, at creation. Copy it then — the list view only ever shows a masked form afterwards. A key grants access to the Boxes API: it can create and manage boxes, and shared Linux base images are available to it automatically.
+Sign in to the [console](https://app.boxlite.ai), open **API Keys**, and create a key named `quickstart`. Copy the full key when it appears.
 
-For key rotation, per-environment keys, and the CLI credential store, see [API keys and authentication](/cloud/api-keys).
+In your local Bash or Zsh terminal, read the key without saving it in shell history:
 
-</Step>
+```bash
+export BOXLITE_REST_URL="https://api.boxlite.ai"
+printf 'BoxLite Cloud API key: '
+read -rs BOXLITE_API_KEY
+printf '\n'
+export BOXLITE_API_KEY
+```
 
-<Step title="Install the SDK or CLI">
+Use this terminal for the remaining commands. Keep the Cloud key on your workstation; none of the examples sends it into the box.
+
+Choose **one client** and install it:
 
 <Tabs>
-<Tab title="Python">
+<Tab title="CLI">
+
 ```bash
-pip install boxlite
+curl -fsSL https://sh.boxlite.ai | sh
+export PATH="$HOME/.local/bin:$PATH"
+boxlite --version
 ```
+
 </Tab>
-<Tab title="Node">
+<Tab title="Python">
+
+Use Python 3.10 or later:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade boxlite
+```
+
+</Tab>
+<Tab title="TypeScript">
+
+Use Node.js 20 or later:
+
 ```bash
 npm install @boxlite-ai/boxlite tsx
 ```
 
-The Node client construction for Cloud is shown in [Give the key to your code](/cloud/api-keys#give-the-key-to-your-code).
-</Tab>
-<Tab title="CLI">
-```bash
-curl -fsSL https://sh.boxlite.ai | sh
-```
-</Tab>
-<Tab title="REST (curl)">
-```bash
-# The REST tab needs no SDK — only curl and jq
-curl --version
-jq --version
-```
 </Tab>
 </Tabs>
 
-Then export your credentials. Read the key interactively so it never lands in your shell history:
+Your organization needs available capacity and usage balance; see [Plans and limits](/cloud/plans). This guide creates one box named `sales-report`. Use that name only for this example.
 
-```bash
-read -rs BOXLITE_API_KEY   # prompts without echoing; paste your blk_live_... key
-export BOXLITE_API_KEY
-export BOXLITE_REST_URL="https://api.boxlite.ai"
+## 2. Prepare the report task
+
+Save the following as `report.py` on your workstation. All three clients use this same file; the code will run inside the Cloud box.
+
+```python report.py
+from pathlib import Path
+
+orders = [19, 24, 29]
+total = sum(orders)
+page = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sales report</title>
+  <style>
+    body {{ max-width: 640px; margin: 10vh auto; padding: 24px;
+            font: 18px/1.6 system-ui; background: #f5f7fa; color: #172033; }}
+    main {{ padding: 32px; border-radius: 16px; background: white; }}
+    strong {{ font-size: 48px; color: #1565c0; }}
+  </style>
+</head>
+<body><main>
+  <p>MY FIRST CLOUD APP</p>
+  <h1>Sales report</h1>
+  <p>{len(orders)} orders</p>
+  <strong>${total}</strong>
+  <p>Generated in a BoxLite Cloud workspace.</p>
+</main></body>
+</html>"""
+site = Path("/workspace/site")
+site.mkdir(parents=True, exist_ok=True)
+(site / "index.html").write_text(page)
+print(f"Published {len(orders)} orders totaling ${total}")
 ```
 
-</Step>
+The task writes an HTML file into `/workspace/site`. The HTTP service will publish only that directory.
 
-<Step title="Create a box and run code in it">
+## 3. Create the workspace and publish
+
+The box starts from the `python:alpine` image. Its saved startup command runs an HTTP server on port `8080`; a separate command generates the report.
+
+We keep the service running with idle-stop disabled. The box remains available after your local command exits, so you can open the page and continue working. [Cleanup](#6-keep-or-remove-the-app) is explicit.
+
+<Note>
+The tunnel below is public: anyone with its URL can view the report. Use the sample data for this walkthrough.
+</Note>
 
 <Tabs>
+<Tab title="CLI">
+
+Create the box with its HTTP startup command:
+
+```bash
+boxlite create --name sales-report \
+  --auto-stop 0 --auto-delete 0 --inbound enabled \
+  --entrypoint python python:alpine -- \
+  -m http.server 8080 --bind 0.0.0.0 --directory /workspace/site
+boxlite start sales-report
+```
+
+Upload and run the report task, then get the public URL:
+
+```bash
+boxlite cp report.py sales-report:/report.py
+boxlite exec sales-report -- python /report.py
+boxlite network tunnel sales-report 8080
+```
+
+</Tab>
 <Tab title="Python">
-```python
-# cloud_quickstart.py — create a box on BoxLite Cloud, run a command, tear it down
-# Run: python cloud_quickstart.py
+
+Save `publish.py` beside `report.py`. It creates the workspace on the first run and reuses it on later runs.
+
+```python publish.py
 import asyncio
 import os
-import time
 
-from boxlite import (
-    ApiKeyCredential,
-    Boxlite,
-    BoxOptions,
-    BoxliteRestOptions,
-)
-
-api_key = os.environ.get("BOXLITE_API_KEY")
-if not api_key:
-    raise SystemExit("Set BOXLITE_API_KEY to your blk_live_... key before running this.")
+import boxlite
 
 
-async def main() -> None:
-    # Boxlite.rest(...) is a synchronous constructor; every runtime method below is awaited
-    rt = Boxlite.rest(
-        BoxliteRestOptions(
-            url=os.environ.get("BOXLITE_REST_URL", "https://api.boxlite.ai"),
-            credential=ApiKeyCredential(api_key),
-        )
-    )
-
-    box = None
+async def main():
+    runtime = boxlite.Boxlite.rest(boxlite.BoxliteRestOptions(
+        url=os.environ["BOXLITE_REST_URL"],
+        credential=boxlite.ApiKeyCredential(os.environ["BOXLITE_API_KEY"]),
+    ))
     try:
-        # name is an argument of rt.create(), not a field of BoxOptions
-        box = await rt.create(
-            BoxOptions(image="ghcr.io/boxlite-ai/boxlite-agent-base:v0.1.0"),
-            name=f"sdk-quickstart-python-{int(time.time())}",
-        )
+        box = await runtime.get("sales-report")
+        if box is None:
+            box = await runtime.create(boxlite.BoxOptions(
+                image="python:alpine",
+                auto_stop=0, auto_delete=0, detach=True,
+                entrypoint=["python"],
+                cmd=["-m", "http.server", "8080", "--bind", "0.0.0.0",
+                     "--directory", "/workspace/site"],
+                network=boxlite.NetworkSpec(
+                    inbound=boxlite.InboundNetworkSpec(mode="enabled")),
+            ), name="sales-report")
+        print(f"Box: {box.id}")
         await box.start()
-        print(f"Created box: {box.id}")
+        await box.copy_in("report.py", "/report.py")
+        execution = await box.exec("python", args=["/report.py"])
 
-        # Over REST, exec takes the command plus an args list
-        execution = await box.exec("echo", args=["Hello from BoxLite SDK"])
+        async def collect(stream):
+            return "".join([chunk async for chunk in stream])
 
-        output = ""
-        async for line in execution.stdout():
-            output += line
-
-        result = await execution.wait()
-        print(f"Exit code: {result.exit_code}")
-        print(output)
-    except Exception as exc:
-        # Authentication failures, network errors and creation failures all surface here
-        print(f"Cloud run failed: {exc!r}")
+        stdout, stderr, result = await asyncio.gather(
+            collect(execution.stdout()), collect(execution.stderr()),
+            execution.wait(),
+        )
+        if result.exit_code != 0:
+            raise RuntimeError(f"Report failed: {stderr}")
+        print(stdout, end="")
+        tunnel = await box.network.tunnel(("127.0.0.1", 8080))
+        print(f"Open: {tunnel.uri()}")
     finally:
-        # Teardown lives on the runtime. Putting it in finally means a failure above
-        # cannot leave a box running and billing.
-        if box is not None:
-            await rt.remove(box.id, force=True)
-            print(f"Removed {box.id}")
+        runtime.close()
 
 
-if __name__ == "__main__":
-    asyncio.run(main())
+asyncio.run(main())
 ```
+
+```bash
+python publish.py
+```
+
 </Tab>
-<Tab title="Node">
-```typescript
-// cloud_quickstart.ts — create a box on BoxLite Cloud, run a command, tear it down
-// Run: npx tsx cloud_quickstart.ts
-import {
-  ApiKeyCredential,
-  BoxliteRestOptions,
-  JsBoxlite,
-} from "@boxlite-ai/boxlite";
+<Tab title="TypeScript">
 
-async function main(): Promise<void> {
-  const apiKey = process.env.BOXLITE_API_KEY;
-  if (!apiKey) {
-    throw new Error("Set BOXLITE_API_KEY to your blk_live_... key before running this.");
+Save `publish.ts` beside `report.py`. It creates the workspace on the first run and reuses it on later runs.
+
+```typescript publish.ts
+import { SocketAddress } from "node:net";
+import { ApiKeyCredential, BoxliteRestOptions, JsBoxlite } from "@boxlite-ai/boxlite";
+
+async function collect(stream: { next(): Promise<string | null> }) {
+  let output = "";
+  for (let chunk = await stream.next(); chunk !== null; chunk = await stream.next()) {
+    output += chunk;
   }
+  return output;
+}
 
-  // JsBoxlite.rest(...) is a synchronous constructor; every runtime method below is awaited
-  const rt = JsBoxlite.rest(
-    new BoxliteRestOptions({
-      url: process.env.BOXLITE_REST_URL ?? "https://api.boxlite.ai",
-      credential: new ApiKeyCredential(apiKey),
-    }),
-  );
-
-  let boxId: string | null = null;
+async function main() {
+  const { BOXLITE_API_KEY: apiKey, BOXLITE_REST_URL: url } = process.env;
+  if (!apiKey || !url) throw new Error("Set BOXLITE_API_KEY and BOXLITE_REST_URL.");
+  const runtime = JsBoxlite.rest(new BoxliteRestOptions({
+    url, credential: new ApiKeyCredential(apiKey),
+  }));
   try {
-    // The box name is the second argument of create(), not a field of the options object
-    const box = await rt.create(
-      { image: "ghcr.io/boxlite-ai/boxlite-agent-base:v0.1.0" },
-      `sdk-quickstart-node-${Math.floor(Date.now() / 1000)}`,
-    );
-    boxId = box.id;
+    let box = await runtime.get("sales-report");
+    if (!box) {
+      box = await runtime.create({
+        image: "python:alpine",
+        autoStop: 0, autoDelete: 0, detach: true,
+        entrypoint: ["python"],
+        cmd: ["-m", "http.server", "8080", "--bind", "0.0.0.0",
+              "--directory", "/workspace/site"],
+        network: { inbound: { mode: "enabled" } },
+      }, "sales-report");
+    }
+    console.log(`Box: ${box.id}`);
     await box.start();
-    console.log(`Created box: ${box.id}`);
-
-    // Over REST, exec takes the command plus an args array
-    const execution = await box.exec("echo", ["Hello from BoxLite SDK"]);
-
-    // A stream is consumed once; iterate until next() returns null
-    const stdout = await execution.stdout();
-    let output = "";
-    while (true) {
-      const line = await stdout.next();
-      if (line === null) break;
-      output += line;
-    }
-
-    const result = await execution.wait();
-    console.log(`Exit code: ${result.exitCode}`);
-    console.log(output);
-  } catch (err) {
-    // Authentication failures, network errors and creation failures all surface here
-    console.error("Cloud run failed:", err);
+    await box.copyIn("report.py", "/report.py");
+    const execution = await box.exec("python", ["/report.py"]);
+    const [stdout, stderr, result] = await Promise.all([
+      execution.stdout().then(collect), execution.stderr().then(collect),
+      execution.wait(),
+    ]);
+    if (result.exitCode !== 0) throw new Error(`Report failed: ${stderr}`);
+    process.stdout.write(stdout);
+    const tunnel = await box.network.tunnel(
+      new SocketAddress({ address: "127.0.0.1", port: 8080 }),
+    );
+    console.log(`Open: ${tunnel.uri()}`);
   } finally {
-    // Teardown lives on the runtime, so a failure above cannot leave a box running
-    if (boxId !== null) {
-      await rt.remove(boxId, true);
-      console.log(`Removed ${boxId}`);
-    }
-    rt.close();
+    runtime.close();
   }
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
 ```
 
-Two call shapes differ from Python: `exec` takes its argument list positionally (`box.exec("echo", ["hi"])`), and a stdout stream is pulled with `next()` until it returns `null` rather than iterated with `for await`. Field names are camelCase throughout — `result.exitCode`, and `diskSizeGb` / `memoryMib` on the options object.
-</Tab>
-<Tab title="CLI">
 ```bash
-# One disposable box, one command, automatic teardown.
-# --rm removes the box once the command exits.
-boxlite run --rm --name "sdk-quickstart-cli-$(date +%s)" \
-  ghcr.io/boxlite-ai/boxlite-agent-base:v0.1.0 \
-  echo "Hello from BoxLite CLI"
+npx tsx publish.ts
 ```
 
-`boxlite` talks to Cloud whenever REST configuration is present in the environment, which the `BOXLITE_REST_URL` and `BOXLITE_API_KEY` exports from step 2 provide. The CLI exit code is the exit code of the command you ran. To store credentials once instead of exporting them per shell, see [API keys and authentication](/cloud/api-keys#persist-credentials-for-the-cli).
-</Tab>
-<Tab title="REST (curl)">
-```bash
-#!/usr/bin/env bash
-# cloud_quickstart.sh — create a box on BoxLite Cloud, run a command, tear it down
-set -euo pipefail
-
-BOXLITE_REST_URL="${BOXLITE_REST_URL:-https://api.boxlite.ai}"
-: "${BOXLITE_API_KEY:?Set BOXLITE_API_KEY to your blk_live_... key before running this}"
-
-auth=(-H "Authorization: Bearer ${BOXLITE_API_KEY}")
-json=(-H "Content-Type: application/json")
-name="sdk-quickstart-rest-$(date +%s)"
-
-# Create — the response carries the new box in the box_id field
-box_id="$(curl -fsS -X POST "${BOXLITE_REST_URL}/v1/boxes" \
-  "${auth[@]}" "${json[@]}" \
-  -d "{\"name\":\"${name}\",\"image\":\"ghcr.io/boxlite-ai/boxlite-agent-base:v0.1.0\"}" \
-  | jq -r '.box_id')"
-echo "Created box: ${box_id}"
-
-# Remove the box on any exit, so a failure below cannot leave it running
-trap 'curl -fsS -X DELETE "${BOXLITE_REST_URL}/v1/boxes/${box_id}?force=true" "${auth[@]}" >/dev/null' EXIT
-
-curl -fsS -X POST "${BOXLITE_REST_URL}/v1/boxes/${box_id}/start" "${auth[@]}"
-
-# Exec — the response carries the execution in the execution_id field
-exec_id="$(curl -fsS -X POST "${BOXLITE_REST_URL}/v1/boxes/${box_id}/exec" \
-  "${auth[@]}" "${json[@]}" \
-  -d '{"command":"echo","args":["Hello from BoxLite REST"]}' \
-  | jq -r '.execution_id')"
-
-# Read the execution record back
-curl -fsS "${BOXLITE_REST_URL}/v1/boxes/${box_id}/executions/${exec_id}" "${auth[@]}"
-```
-
-Run it with `bash cloud_quickstart.sh`. Every path is relative to `BOXLITE_REST_URL`, so the create call above resolves to `https://api.boxlite.ai/v1/boxes`.
 </Tab>
 </Tabs>
 
-</Step>
-
-</Steps>
-
-## What just happened
-
-The five calls in that script are the whole Cloud lifecycle. Every language binding and the REST API expose the same five, in the same order:
-
-1. **Authenticate.** `Boxlite.rest(...)` wraps your key in an `ApiKeyCredential` and points every later call at `https://api.boxlite.ai`. Nothing is sent at construction time — the object is just a configured client.
-2. **Create.** `rt.create(BoxOptions(image=...), name=...)` allocates a box from a shared Linux base image and returns a handle. On Cloud the box is already running by the time this returns — `POST /v1/boxes` answers with `status: running`, and reading the box back before any other call reports the same.
-3. **Start.** `box.start()` is what boots the microVM on a self-hosted runtime. On Cloud the box is up already, so the call confirms that state rather than changing it: it is safe to repeat, and returns the box still `running`. Keeping it in the script is what lets the same five calls run against either runtime.
-4. **Exec.** `box.exec("echo", args=[...])` launches one process inside the VM and hands you an execution handle. `execution.wait()` blocks until that process exits and returns its exit code.
-5. **Remove.** `rt.remove(box.id, force=True)` destroys the box and its disk. Removal is a **runtime** method, not a box method — the box handle you hold is a pointer, and the runtime owns the fleet.
-
-Step 5 is the one to internalize. A box you forget to remove keeps running, and a running box is what BoxLite Cloud charges for — see [What a box costs](/cloud/box-costs). Putting teardown in a `finally` block, as the script above does, is the difference between an exception costing you a stack trace and an exception costing you a box.
-
-## Expected output
+The report task prints:
 
 ```text
-Created box: <box-id>
-Exit code: 0
-Hello from BoxLite SDK
-Removed <box-id>
+Published 3 orders totaling $72
 ```
 
-The `Exit code` line comes from `execution.wait()` and is the authoritative success signal. The `Hello from BoxLite SDK` line is what the box wrote to stdout, collected by iterating `execution.stdout()`.
+The tunnel operation then returns an `https://…proxy.boxlite.ai` URL. The SDK scripts prefix it with `Open:`.
+
+## 4. Open your app
+
+Open the returned URL in your browser. You should see **Sales report**, **3 orders**, and **\$72**.
+
+<Frame caption="Your first report, served from the Cloud box.">
+  <img src="/images/cloud/quickstart-sales-report.png" alt="Sales report showing 3 orders totaling 72 dollars" />
+</Frame>
+
+The service is running in your box, not on your workstation. The HTTP startup command binds `0.0.0.0`, and Cloud routes the public URL to its registered port.
+
+The report generator has finished, but its HTML file and the HTTP service remain. You can find `sales-report` in the console and inspect its status.
+
+## 5. Update the same workspace
+
+Edit the orders line in your local `report.py`:
+
+```python
+orders = [19, 24, 29, 32]
+```
+
+Upload and run the updated task in the existing box:
+
+<Tabs>
+<Tab title="CLI">
+
+```bash
+boxlite cp report.py sales-report:/report.py
+boxlite exec sales-report -- python /report.py
+```
+
+</Tab>
+<Tab title="Python">
+
+```bash
+python publish.py
+```
+
+</Tab>
+<Tab title="TypeScript">
+
+```bash
+npx tsx publish.ts
+```
+
+</Tab>
+</Tabs>
+
+You should see `Published 4 orders totaling $104`. Refresh the **original URL**: the page now shows **4 orders** and **\$104**.
+
+You reused the same box and service. An agent can follow this loop across turns: edit files, execute tools, inspect the result, and publish an update.
+
+## 6. Keep or remove the app
+
+**Keep it online:** no further command is needed. This example disables idle-stop and automatic deletion, so the box continues consuming resources until you stop or remove it. See [Usage and costs](/cloud/box-costs).
+
+**Choose a different lifecycle:** you can stop between sessions or configure idle-stop and wake-on-access. The saved HTTP startup command runs when the box starts. Follow [Box lifecycle](/cloud/box-lifecycle) for the policy you need.
+
+**Finish the walkthrough:** delete the box when you no longer need the report. This removes its files and makes the service unavailable.
+
+<Tabs>
+<Tab title="CLI">
+
+```bash
+boxlite rm -f sales-report
+```
+
+</Tab>
+<Tab title="Python">
+
+Save as `cleanup.py` and run `python cleanup.py`:
+
+```python cleanup.py
+import asyncio
+import os
+import boxlite
+
+async def main():
+    runtime = boxlite.Boxlite.rest(boxlite.BoxliteRestOptions(
+        url=os.environ["BOXLITE_REST_URL"],
+        credential=boxlite.ApiKeyCredential(os.environ["BOXLITE_API_KEY"]),
+    ))
+    try:
+        await runtime.remove("sales-report", force=True)
+    finally:
+        runtime.close()
+
+asyncio.run(main())
+```
+
+</Tab>
+<Tab title="TypeScript">
+
+Save as `cleanup.ts` and run `npx tsx cleanup.ts`:
+
+```typescript cleanup.ts
+import { ApiKeyCredential, BoxliteRestOptions, JsBoxlite } from "@boxlite-ai/boxlite";
+
+async function main() {
+  const runtime = JsBoxlite.rest(new BoxliteRestOptions({
+    url: process.env.BOXLITE_REST_URL!,
+    credential: new ApiKeyCredential(process.env.BOXLITE_API_KEY!),
+  }));
+  try {
+    await runtime.remove("sales-report", true);
+  } finally {
+    runtime.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
+
+</Tab>
+</Tabs>
+
+## Take this app further
+
+Keep working on the same application and add capabilities as you need them:
+
+| What you want next | Add to this app |
+|---|---|
+| Understand the saved startup command and public port | [Serve HTTP](/cloud/serve-http) and configure [tunnels](/cloud/tunnels) |
+| Adjust compute or choose when the application stops | [Box sizes](/cloud/box-sizes) and [lifecycle](/cloud/box-lifecycle) |
+| A memorable address you can keep when replacing the box | Bind a [domain](/cloud/domains) to port `8080` |
+| An AI-written summary of the report | Make a model request through [Secrets](/cloud/secrets), keeping the real provider key outside the guest |
+| Report data that survives deleting the box | Store it in a managed [volume](/cloud/volumes) |
+| New workers with the same prepared tools and files | Save a [checkpoint](/cloud/checkpoints) and create independent boxes from it |
+| An agent that writes and improves the application | Follow the [Agent runtime quickstart](/cloud/agent-runtime) in a Cloud workspace |
+
+Each capability has its own setup and eligibility rules. For example, checkpoint creation requires an eligible stopped box; check the guide before combining it with volumes or Secrets.
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| `401 Unauthorized` on the first call | The key is missing, mistyped, or was deleted in the console. | Confirm the value starts with `blk_live_` and matches a live key in **API Keys**. See [API keys and authentication](/cloud/api-keys#troubleshooting). |
-| `SystemExit: Set BOXLITE_API_KEY ...`, or the CLI uses your local runtime instead of Cloud | The key never reached the process — a new shell, a different terminal tab, or a service manager that does not inherit your exports. | Re-run the `read -rs` and `export` pair from step 2 in that shell. For anything long-lived, store the credential with `boxlite auth login` instead of exporting it. |
-| A box from an earlier run is still listed as running | The script exited before teardown — an exception outside `try`, a `Ctrl-C`, or a crash. | Remove it explicitly with `await rt.remove("<BOX_ID_OR_NAME>", force=True)` (CLI: `boxlite rm`), then move teardown into a `finally` block as shown above. |
-| A long job stops part-way through with no error from your code | The box was stopped for being idle, and work running *inside* the box does not count as activity. | Adjust **STOP WHEN IDLE** when you create the box in the console — see [Stop when idle](/cloud/box-lifecycle#stop-when-idle). |
-| `execution.stdout()` finishes without yielding lines | Streamed output is a separate channel from the exit code. Only `execution.wait()` is guaranteed to report the process result. | Treat `result.exit_code` as the success signal and collect output as a bonus. When you need output you can depend on, redirect it to a file in the box and read the file back. |
-| An HTML page comes back instead of JSON, and the status is `200` | The base URL points at the console host `https://app.boxlite.ai` instead of the API host. The console answers unrecognised paths with the dashboard page, so a wrong base URL returns markup rather than an error. | Set `BOXLITE_REST_URL` to exactly `https://api.boxlite.ai`. |
-
-## Next steps
-
-<CardGroup cols={2}>
-<Card title="Boxes" icon="box" href="/cloud/boxes">
-Pick an image and a size, and learn the three lifecycle controls Cloud applies while a box runs.
-</Card>
-<Card title="Volumes" icon="database" href="/cloud/volumes">
-Storage that outlives a box, so the next box can mount it and read the data back.
-</Card>
-<Card title="Plans, wallet, and usage" icon="credit-card" href="/cloud/billing">
-What a running box costs against your included quota and wallet, plus the per-box ceilings.
-</Card>
-<Card title="Cloud vs open source" icon="code-compare" href="/cloud/vs-opensource">
-Every difference between a self-hosted box and a Cloud box, in one table.
-</Card>
-</CardGroup>
+| Symptom | What to check |
+|---|---|
+| Authentication or creation fails | Confirm the API endpoint and key in the current terminal, then check your organization's [limits](/cloud/plans) and [billing](/cloud/billing) |
+| `sales-report` already exists | The SDK scripts reuse it; for CLI, continue with upload and execution if it is this guide's box |
+| Report execution fails | Read the error before opening the URL; a box may already exist, so inspect it in the console and use the cleanup step if abandoning the run |
+| The URL returns `404` | Confirm the report task succeeded and wrote `/workspace/site/index.html` |
+| The URL cannot reach the service | Confirm the box is running, inbound is enabled, and port `8080` is registered; see [Serving HTTP](/cloud/serve-http) |
+| The browser still shows the old total | Confirm the update printed `$104`, then hard-refresh the original URL |
+| Node reports `Cannot find native binding` | The SDK's platform dependency did not install; check the npm install output, or use the CLI or Python path to complete the guide |

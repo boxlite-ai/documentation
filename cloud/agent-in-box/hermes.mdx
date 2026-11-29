@@ -27,13 +27,17 @@ async def main():
                 image="docker.io/nousresearch/hermes-agent@sha256:a11574b7fe8e1631d7d88d556677dac693bc058abf558cdeb899155688c1bf05",
                 cpus=2, memory_mib=4096, disk_size_gb=10,
                 auto_stop=0, auto_delete=0, detach=True,
-                cmd=["gateway", "run"],
+                cmd=["sleep", "infinity"],
                 network=boxlite.NetworkSpec(inbound=boxlite.InboundNetworkSpec(mode="enabled")),
-                env=[("SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt")],
+                env=[
+                    ("SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt"),
+                    ("HERMES_GATEWAY_BOOTSTRAP_STATE", "running"),
+                ],
                 secrets=[boxlite.Secret(
                     name="model",
                     value=getpass("Model provider API key: "),
                     hosts=["<YOUR_MODEL_HOST>"],
+                    headers={"Authorization": "Bearer {value}"},
                 )],
             ),
             name="hermes-agent",
@@ -52,7 +56,7 @@ asyncio.run(main())
 python3 create.py
 ```
 
-The official image entrypoint and `gateway run` restore Gateway on every boot. This image digest was used for verification.
+The official image entrypoint starts its service supervisor. `HERMES_GATEWAY_BOOTSTRAP_STATE=running` enables the managed Gateway on first boot, and `sleep infinity` keeps the container alive. This image digest was used for verification.
 
 ## Configure Hermes
 
@@ -133,7 +137,7 @@ Keep `auto_stop=0` to leave Gateway running. To stop between requests, set `auto
 
 ### Restore Gateway when the box starts
 
-The create script preserves the official image entrypoint and saves `gateway run` as its command. The configuration under `/opt/data` and registered port 8642 let the same HTTPS URL reach Gateway after a restart.
+The create script preserves the official image entrypoint and enables its supervised Gateway. The saved `sleep infinity` command keeps the container alive; Hermes restores Gateway from its state under `/opt/data`. The configuration under `/opt/data` and registered port 8642 let the same HTTPS URL reach Gateway after a restart.
 
 Starting Gateway once through `exec` would not save a startup command for subsequent boots. Use the image entrypoint and command from this guide for request-triggered startup.
 
