@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="500" viewBox="0 0 460 500" role="img" aria-labelledby="title desc">
+<title id="title">Your personal agent in the cloud</title>
+<desc id="desc">Your client — Send tasks over HTTPS with a caller key. Cloud box: Hermes Gateway + agent — Agent tools read and update /opt/data. BoxLite egress proxy — Replace the model credential placeholder. Model provider — Receive an authenticated model request</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#64748b"/></marker></defs>
+<rect width="460" height="500" rx="16" fill="#f8fafc"/>
+<text x="230" y="34" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#0f172a">Your personal agent in the cloud</text>
+<rect x="30" y="62" width="400" height="68" rx="12" fill="#e0f2fe" stroke="#94a3b8"/>
+<text x="230" y="89" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#0f172a">Your client</text>
+<text x="230" y="111" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#334155">Send tasks over HTTPS with a caller key</text>
+<path d="M230 130V162" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="244" y="135" width="205" height="21" fill="#f8fafc"/>
+<text x="250" y="150" font-family="Arial,sans-serif" font-size="13" fill="#475569">Task request</text>
+<rect x="30" y="167" width="400" height="68" rx="12" fill="#eef2ff" stroke="#94a3b8"/>
+<text x="230" y="194" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#0f172a">Cloud box: Hermes Gateway + agent</text>
+<text x="230" y="216" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#334155">Agent tools read and update /opt/data</text>
+<path d="M230 235V267" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="244" y="240" width="205" height="21" fill="#f8fafc"/>
+<text x="250" y="255" font-family="Arial,sans-serif" font-size="13" fill="#475569">Model request</text>
+<rect x="30" y="272" width="400" height="68" rx="12" fill="#ecfdf5" stroke="#94a3b8"/>
+<text x="230" y="299" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#0f172a">BoxLite egress proxy</text>
+<text x="230" y="321" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#334155">Replace the model credential placeholder</text>
+<path d="M230 340V372" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="244" y="345" width="205" height="21" fill="#f8fafc"/>
+<text x="250" y="360" font-family="Arial,sans-serif" font-size="13" fill="#475569">Allowed host only</text>
+<rect x="30" y="377" width="400" height="68" rx="12" fill="#e0f2fe" stroke="#94a3b8"/>
+<text x="230" y="404" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#0f172a">Model provider</text>
+<text x="230" y="426" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#334155">Receive an authenticated model request</text>
+</svg>

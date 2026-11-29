@@ -38,10 +38,7 @@ Use a model provider supported by your agent. Each guide uses the agent's own au
 
 Each `create.py` reads the real provider key on your workstation without echoing it. Pass that value to a host-scoped `Secret`. The agent receives only the matching `<BOXLITE_SECRET:…>` placeholder in its native key setting.
 
-```text
-Agent inside the box          BoxLite egress proxy          Model provider
-Credential placeholder  →  substitute for allowed host  →  authenticated request
-```
+![The agent sends a placeholder and the BoxLite proxy inserts the real credential for the model host](/assets/diagrams/cloud-agent-secret-flow.svg)
 
 Match `Secret.hosts` to the model endpoint's hostname. This limits where substitution occurs; use an [egress policy](/cloud/network-policy) to restrict network access separately.
 

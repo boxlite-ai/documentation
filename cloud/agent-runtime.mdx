@@ -8,11 +8,7 @@ description: "Deploy Hermes as your cloud agent, give it tasks over HTTPS, and k
 
 By the end, you will have an authenticated HTTPS endpoint and a plan in the agent's workspace. You can submit more tasks without installing Hermes on your workstation.
 
-```text
-Your client → Authenticated HTTPS endpoint → Hermes inside a Cloud box
-                                              ├─ Model calls through a BoxLite Secret
-                                              └─ Tools and files in /opt/data
-```
+![Client tasks reach Hermes in a Cloud box; model requests pass through BoxLite Secret substitution](/assets/diagrams/cloud-agent-runtime.svg)
 
 This guide keeps the box running. Automatic stop and request-triggered wake are optional. For a model that runs outside the box and only needs code execution, use the [Code interpreter quickstart](/cloud/code-interpreter).
 
