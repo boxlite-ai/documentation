@@ -10,13 +10,7 @@ Use this pattern when an agent needs to calculate an answer or transform data wi
 
 Ask it to calculate the sum of the squares of integers 1 through 100. Your terminal will show **338350**, and the temporary box will be removed automatically.
 
-```text
-Your application → Model: ask for a calculation
-Model → Your application: run_python(code)
-Your application → Cloud box: execute the generated code
-Cloud box → Your application: result; then remove the box
-Your application → Model: tool_result → final answer
-```
+![Five-step loop from model tool call through Cloud execution and cleanup to the final answer](/assets/diagrams/cloud-code-interpreter.svg)
 
 This is **box as an agent's tool**: the model and orchestration run outside the box. For an agent that lives inside a persistent workspace, see [Host an agent runtime](/cloud/agent-runtime).
 
