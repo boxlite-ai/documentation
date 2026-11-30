@@ -160,6 +160,9 @@
 - [Plans and limits](/cloud/plans.md): Compare Pay as you go, Starter, Team, and Custom: usage funding, Box limits, capabilities, and overdue data retention.
 - [Managing billing](/cloud/billing.md): Fund your wallet, set automatic reload so boxes never stop for lack of balance, read what you have actually been charged, and know the per-b…
 
+### REST API
+- [Cloud REST API](/cloud/rest-api.md): Find the BoxLite Cloud HTTP API reference, Swagger explorer, authentication guide, and Box REST API examples.
+
 ## Use cases
 
 ### Use cases

@@ -1,0 +1,62 @@
+---
+title: "Cloud REST API"
+sidebarTitle: "Cloud REST API"
+description: "Find the BoxLite Cloud HTTP API reference, Swagger explorer, authentication guide, and Box REST API examples."
+---
+
+Integrate BoxLite Cloud into your application with HTTP requests. Use the API explorer to inspect platform endpoints, or the Box REST API to operate remote sandboxes.
+
+<Card title="Open Cloud API reference" icon="arrow-up-right-from-square" href="https://api.boxlite.ai/">
+  Browse the live Swagger API explorer for platform endpoints, request parameters, and response schemas.
+</Card>
+
+## Choose the API you need
+
+Both surfaces use the same API host, but their routes and authentication requirements differ.
+
+| You want to… | Start here |
+|---|---|
+| Explore platform interfaces such as images, volumes, and preview access | [Cloud API reference ↗](https://api.boxlite.ai/) — the Swagger explorer lists `/api/...` routes. Check each operation's authorization requirements. |
+| Create and operate boxes through the SDK-compatible REST interface | [Box REST API guide](/guides/agent-service-endpoint) — Cloud uses `/v1/...` routes. These routes are separate from the platform Swagger listing. |
+| Get a credential for Cloud requests | [API keys and authentication](/cloud/api-keys) |
+
+<Note>
+The explorer also includes operations that require additional roles or authentication. An endpoint appearing in Swagger does not mean every Cloud API key can call it.
+</Note>
+
+## API host and authentication
+
+**Base URL:** `https://api.boxlite.ai`
+
+Open that URL in a browser to view Swagger. In your HTTP client, append the exact route for the operation you need. The [console](https://app.boxlite.ai) is where you manage your account and credentials; it is not the API host.
+
+For the Box REST API, send your Cloud API key as a bearer token:
+
+```http
+Authorization: Bearer <YOUR_API_KEY>
+```
+
+Create a key with the permissions your application needs using [API keys and authentication](/cloud/api-keys). Keep it on your server or workstation, outside source control and browser code. For platform routes, follow the authentication and organization requirements shown for the specific operation.
+
+## Make a read-only Box API request
+
+In Bash or Zsh, read your key without saving it in shell history, then list your boxes:
+
+```bash
+printf 'BoxLite Cloud API key: '
+read -rs BOXLITE_API_KEY
+printf '\n'
+export BOXLITE_API_KEY
+
+curl --fail-with-body --silent --show-error \
+  --header "Authorization: Bearer $BOXLITE_API_KEY" \
+  https://api.boxlite.ai/v1/boxes
+```
+
+This request lists boxes without creating or changing resources. If authentication fails, check your key and its expiration. For the complete Box REST workflow and Cloud connection settings, see the [Box REST API guide](/guides/agent-service-endpoint) and [Cloud authentication guide](/cloud/api-keys).
+
+## Choose a client
+
+- **REST API:** use HTTP from your preferred language or service. Start with the appropriate reference above.
+- **SDK:** use the [Python or TypeScript examples](/cloud/box-from-code) to manage boxes from application code.
+- **CLI:** follow the [Cloud deployment quickstart](/cloud/quickstart) to create and publish an application from your terminal.
