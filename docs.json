@@ -178,6 +178,7 @@
             "pages": [
               "cloud/vs-opensource",
               "cloud/quickstart",
+              "cloud/deploy-github-app",
               "cloud/agent-runtime",
               "cloud/code-interpreter",
               "cloud/api-keys"
