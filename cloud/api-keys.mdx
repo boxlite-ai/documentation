@@ -6,6 +6,8 @@ description: "Create a BoxLite Cloud API key, hand it to the SDK, CLI, or curl t
 
 Every call to BoxLite Cloud carries one credential: an API key you create in the console and send as a bearer token. There is no local runtime to fall back on and no permissive mode — a request without a valid key does not create a box.
 
+Looking for endpoints and request schemas? Open [Cloud REST API](/cloud/rest-api) for the Swagger explorer and Box REST API guide.
+
 ## What a key grants
 
 A key is a **fleet-level credential, not a read-only token**. Its holder can create,
@@ -81,7 +83,6 @@ api_key = os.environ.get("BOXLITE_API_KEY")
 if not api_key:
     raise SystemExit("Set BOXLITE_API_KEY to your blk_live_... key before running this.")
 
-
 async def main() -> None:
     rt = Boxlite.rest(
         BoxliteRestOptions(
@@ -98,7 +99,6 @@ async def main() -> None:
     except Exception as exc:
         # A rejected key surfaces here as an HTTP 401
         print(f"Credential check failed: {exc!r}")
-
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -153,7 +153,6 @@ import asyncio
 
 from boxlite import Boxlite, BoxliteRestOptions
 
-
 async def main() -> None:
     try:
         opts = BoxliteRestOptions.from_env()
@@ -169,7 +168,6 @@ async def main() -> None:
         print(f"Credential accepted. Boxes visible to this key: {len(boxes)}")
     except Exception as exc:
         print(f"Credential check failed: {exc!r}")
-
 
 if __name__ == "__main__":
     asyncio.run(main())

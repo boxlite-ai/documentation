@@ -287,6 +287,12 @@
               "cloud/plans",
               "cloud/billing"
             ]
+          },
+          {
+            "group": "REST API",
+            "icon": "code",
+            "root": "cloud/rest-api",
+            "pages": []
           }
         ]
       },
@@ -325,6 +331,11 @@
       "href": "https://github.com/boxlite-ai/boxlite"
     },
     "links": [
+      {
+        "label": "Cloud API",
+        "href": "https://api.boxlite.ai/",
+        "icon": "arrow-up-right-from-square"
+      },
       {
         "label": "Discord",
         "href": "https://go.boxlite.ai/discord",

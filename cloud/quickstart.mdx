@@ -155,7 +155,6 @@ import os
 
 import boxlite
 
-
 async def main():
     runtime = boxlite.Boxlite.rest(boxlite.BoxliteRestOptions(
         url=os.environ["BOXLITE_REST_URL"],
@@ -192,7 +191,6 @@ async def main():
         print(f"Open: {tunnel.uri()}")
     finally:
         runtime.close()
-
 
 asyncio.run(main())
 ```
@@ -395,6 +393,8 @@ main().catch((error) => {
 </Tabs>
 
 ## Take this app further
+
+Prefer direct HTTP requests? See [Cloud REST API](/cloud/rest-api) for the API explorer, authentication, and a read-only request example.
 
 Keep working on the same application and add capabilities as you need them:
 
