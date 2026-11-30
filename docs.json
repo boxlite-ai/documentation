@@ -332,11 +332,6 @@
     },
     "links": [
       {
-        "label": "Cloud API",
-        "href": "https://api.boxlite.ai/",
-        "icon": "arrow-up-right-from-square"
-      },
-      {
         "label": "Discord",
         "href": "https://go.boxlite.ai/discord",
         "icon": "discord"
