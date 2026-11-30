@@ -143,7 +143,9 @@
 - [Use API keys without putting them in your box](/cloud/secrets.md): Make an LLM call from a Cloud box using Python, TypeScript, or CLI without putting the model key inside the box.
 
 ### Domains
-- [Give your service a fixed public domain](/cloud/domains.md): Reach a service inside a Cloud box through a named HTTPS address, and keep that address when you move to another box.
+- [Domains](/cloud/domains.md): Choose a BoxLite-managed hostname or connect your own domain to a Cloud service.
+- [Managed domain](/cloud/managed-domains.md): Reserve a BoxLite-managed hostname and bind it to your service. No DNS configuration required.
+- [Bring your own domain](/cloud/custom-domains.md): Connect your own subdomain to a Cloud box with DNS verification and managed HTTPS.
 
 ### CI
 - [BoxLite CI](/cloud/ci/index.md): Run GitHub Actions jobs in temporary Linux boxes with resources selected per job.

@@ -263,7 +263,10 @@
             "group": "Domains",
             "icon": "link",
             "root": "cloud/domains",
-            "pages": []
+            "pages": [
+              "cloud/managed-domains",
+              "cloud/custom-domains"
+            ]
           },
           {
             "group": "CI",
