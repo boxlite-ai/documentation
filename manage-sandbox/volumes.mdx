@@ -191,7 +191,7 @@ In Node, a `volumes` element is an object:
 
 ## Moving files without a mount
 
-A mount is the right tool when the host and the sandbox need to share a directory for the whole session. For a one-off transfer — ship in a script, pull back a result — copy the file directly. This also works when the target is a read-only mount or a tmpfs path, where writing from inside the box would not reach the host.
+A mount is the right tool when the host and the sandbox need to share a directory for the whole session. For a one-off transfer, copy files to or from an unmounted path such as `/workspace` in this example. File copies reject paths at or below a mount, including `/tmp` and read-only mounts.
 
 ```python
 import asyncio
@@ -305,7 +305,7 @@ Inside the sandbox, `/tmp` and `/dev/shm` are **tmpfs (in-memory filesystems)** 
 Fix:
 
 - To write data back to the host: write to a **mounted directory** (such as `/workspace` in the example), not to `/tmp`.
-- The destination of `copy_in` / `copyIn` should also avoid tmpfs paths (such as `/tmp`, `/dev/shm`); otherwise the copied files will not land in the expected persistent layer of the container. Use a non-tmpfs path such as `/root/` instead.
+- For `copy_in` / `copyIn`, see [Moving files without a mount](#moving-files-without-a-mount).
 - The SDK **does not** expose parameters to customize the tmpfs size or mount point; tmpfs is managed entirely by the runtime internally.
 
 ### Writing a file fails on a read-only mount
