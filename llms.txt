@@ -141,6 +141,7 @@
 
 ### Secrets
 - [Use API keys without putting them in your box](/cloud/secrets.md): Make an LLM call from a Cloud box using Python, TypeScript, or CLI without putting the model key inside the box.
+- [Reuse secrets across boxes](/cloud/secrets/reuse.md): Save a provider credential in your BoxLite Cloud organization, reference it by name when creating boxes, and delete it after its last box is…
 
 ### Domains
 - [Domains](/cloud/domains.md): Choose a BoxLite-managed hostname or connect your own domain to a Cloud service.
