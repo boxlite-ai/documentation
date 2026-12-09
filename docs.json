@@ -257,7 +257,9 @@
             "group": "Secrets",
             "icon": "key",
             "root": "cloud/secrets",
-            "pages": []
+            "pages": [
+              "cloud/secrets/reuse"
+            ]
           },
           {
             "group": "Domains",
