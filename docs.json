@@ -107,6 +107,13 @@
             ]
           },
           {
+            "group": "Integrations",
+            "icon": "plug",
+            "pages": [
+              "integrations/traceroot"
+            ]
+          },
+          {
             "group": "From demo to production",
             "icon": "map",
             "root": "guides/index",
