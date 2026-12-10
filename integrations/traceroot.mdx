@@ -1,0 +1,90 @@
+---
+title: "Use BoxLite with traceroot"
+sidebarTitle: "traceroot"
+description: "Run the sandbox of the traceroot Agent in a BoxLite box. traceroot is the open-source platform that continuously improves your AI agents."
+---
+
+[traceroot](https://traceroot.ai) is the open-source platform that continuously improves your AI agents: it traces production runs, flags the ones that go wrong, groups recurring failures, and verifies fixes with evals. To find the root cause of a failure, the [traceroot Agent](https://traceroot.ai/docs/ai-agent/overview) clones your repository and runs shell commands on trace data and code it did not write. `SANDBOX_PROVIDER=boxlite` puts that work in a box with its own kernel, one per session.
+
+The first sandbox call of a session creates the box from `ubuntu:24.04`. The agent runs `apt-get install` for `ca-certificates`, `git`, `jq` and `curl`, and creates `repos`, `traces` and `notes` under `/workspace`. Deleting the session in traceroot, or stopping the agent cleanly, removes the box.
+
+- **Code:** [`frontend/ee/agent/src/executors/boxlite.ts`](https://github.com/traceroot-ai/traceroot/blob/main/frontend/ee/agent/src/executors/boxlite.ts) in the traceroot repository
+- **SDK:** [`@boxlite-ai/boxlite`](https://www.npmjs.com/package/@boxlite-ai/boxlite), installed with the traceroot agent's dependencies
+- **Box targets:** the local runtime by default, BoxLite Cloud, or your own `boxlite serve`
+- **Issues:** provider behavior goes to [traceroot issues](https://github.com/traceroot-ai/traceroot/issues), the box itself to [BoxLite issues](https://github.com/boxlite-ai/boxlite/issues)
+
+## When to use it
+
+- **Untrusted repositories and trace data.** Anything the agent clones or executes during an investigation is fenced off from the host kernel.
+- **A laptop setup with no account.** On Apple Silicon or a Linux host with KVM, boxes boot locally with the runtime that ships in the npm package.
+- **Sandboxes off the traceroot host.** With BoxLite Cloud, or a `boxlite serve` server inside your network, the host running traceroot only makes API calls.
+
+## Requirements
+
+- A self-hosted traceroot started with `make dev`. Clone the [traceroot repository](https://github.com/traceroot-ai/traceroot) and follow the [self-hosting guide](https://traceroot.ai/docs/developer/self-hosting). The agent also needs an LLM API key, such as an Anthropic or OpenAI key.
+- For local boxes: an Apple Silicon Mac, or a Linux host where `/dev/kvm` is accessible. See [Installation](/getting-started/installation#platform-and-virtualization-requirements-common-to-all-sdks). You do not install BoxLite yourself: `make dev` installs `@boxlite-ai/boxlite` and its native binary with traceroot's other dependencies.
+- For BoxLite Cloud: an API key. See [API keys](/cloud/api-keys).
+
+## Set up
+
+All configuration lives in `.env`, in the top folder of your traceroot clone. Local boxes need a single line, because `BOXLITE_TARGET` defaults to `local`:
+
+```bash .env
+SANDBOX_PROVIDER=boxlite
+```
+
+For BoxLite Cloud, add the target and your key:
+
+```bash .env
+SANDBOX_PROVIDER=boxlite
+BOXLITE_TARGET=cloud
+BOXLITE_API_KEY=<YOUR_API_KEY>
+```
+
+A self-hosted `boxlite serve` uses the `cloud` target too. Add `BOXLITE_REST_URL` with the server's address, such as `http://10.0.0.5:9000`.
+
+The agent loads `.env` once, at startup, so run `make dev` again after any change. Then have the traceroot Agent print `uname -r` from its sandbox. The kernel version in the answer is the box's, not your host's, and the **Agent** window that `make dev` opens in tmux prints `[BoxliteExecutor] Box ready:` with the box id.
+
+## Parameters
+
+Every setting the provider reads:
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SANDBOX_PROVIDER` | Required | `docker` | Set to `boxlite` to use this provider |
+| `BOXLITE_TARGET` | Optional | `local` | `local` runs boxes on the agent's host. `cloud` runs them over the REST API |
+| `BOXLITE_API_KEY` | With `cloud` | None | Bearer key sent to BoxLite Cloud or to your server |
+| `BOXLITE_REST_URL` | Optional | `https://api.boxlite.ai` | Address of a self-hosted `boxlite serve`. Read only when the target is `cloud` |
+
+## What to know
+
+- **Docker Compose is not supported.** `make prod` runs the agent in an Alpine container, and the SDK's native binary is built for glibc only. Use `make dev`.
+- **Cloud boxes stop once 15 minutes pass with no command.** The agent sets `auto_stop` to 900 seconds. Its next command wakes the box with the disk kept and running processes gone. See [Box lifecycle on Cloud](/cloud/box-lifecycle).
+- **No idle cleanup from traceroot.** Its sweep handles Docker sandboxes: neither `SANDBOX_IDLE_TTL_MINUTES` nor `SANDBOX_RECLAIM_ON_START` reaches a box, and the agent sets no `auto_delete`. Only a deleted session or a clean agent shutdown removes one.
+- **A killed agent leaves its cloud boxes behind.** A stopped box is still billed for disk, so remove them in the console. See [Box costs](/cloud/box-costs).
+- **Box size.** The agent sets none, so a box gets the default of 1 vCPU and 1024 MiB of memory. See [Compute resources](/manage-sandbox/compute-resources).
+- **Outbound network is open.** The agent sets no network policy, and `git clone` needs the access. See [Network access](/manage-sandbox/network-access).
+- **Credentials stay out of the command line.** A Git token for a private repository reaches the box in the `exec` request's environment, never in argv. It still enters the box: see [Secrets and hardening](/manage-sandbox/secrets-and-security).
+- **Local boxes.** The local runtime has no idle stop. A box lives as long as the agent process.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Unknown sandbox provider: boxlite` | Your traceroot checkout predates the provider | Pull the latest `main` and run `make dev` again |
+| The agent cannot load `@boxlite-ai/boxlite` under `make prod` | That stack builds the agent on Alpine, a musl system, and the SDK publishes glibc binaries only | Run traceroot with `make dev` |
+| `BOXLITE_TARGET=cloud needs BOXLITE_API_KEY` | The target is `cloud` and the key is empty | Set `BOXLITE_API_KEY` in `.env`, then restart |
+| `BoxLite <url>/v1/me returned HTTP 401` | The key is wrong, expired, or belongs to a different server than `BOXLITE_REST_URL` | Create a new key, or correct the URL. See [API keys](/cloud/api-keys) |
+| Port 8100 is already in use when `boxlite serve` and traceroot share a host | Both default to port 8100: the traceroot agent service and the `boxlite serve` REST API | Start the server on another port, for example `boxlite serve --port 9000`, and set `BOXLITE_REST_URL` to match |
+| A local box fails to start with a `/dev/kvm` error | KVM is off, or your user cannot open the device | Follow [Installation](/getting-started/installation#platform-and-virtualization-requirements-common-to-all-sdks) |
+| `Box setup failed at "apt-get update ..."` | The box could not reach the Ubuntu package mirrors | Check outbound network on the host or in your Cloud network policy. The agent already removed the box, and the next sandbox call builds a new one |
+| A command returns exit code 1 with `Command timed out after <N>s` | The command ran past the timeout the agent gave it, and the agent killed it | Rerun with a narrower command. The box and its files are unaffected |
+| The first command after a pause is slow | The cloud box had stopped after 15 idle minutes and is waking | Nothing to fix. Files under `/workspace` are still there |
+| Boxes remain in the console after traceroot is stopped | The agent process was killed before it could remove them | Delete them in the console |
+
+## Links
+
+- [`.env.example`, with every sandbox variable commented](https://github.com/traceroot-ai/traceroot/blob/main/.env.example)
+- [traceroot Agent overview](https://traceroot.ai/docs/ai-agent/overview)
+- [How root cause analysis uses the sandbox](https://traceroot.ai/docs/ai-agent/root-cause-analysis)
+- [traceroot on GitHub](https://github.com/traceroot-ai/traceroot)
