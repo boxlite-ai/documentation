@@ -6,6 +6,10 @@ description: "Start an HTTP server inside a Cloud box, open a tunnel to its port
 
 A box running a web app, a dev server, or an API is only useful once something outside can reach it. Ask the box for a tunnel to the port your server listens on, and the tunnel hands you a public URL.
 
+<Tip>
+The SDK example below tests the tunnel and removes the box. To keep serving your app across restarts, follow the [persistent web server example](/cloud/quickstart#persistent-web-server).
+</Tip>
+
 ## Prerequisites
 
 - An API key from the console, exported as `BOXLITE_API_KEY`. See [API keys](/cloud/api-keys).
@@ -169,6 +173,7 @@ Build a fresh tunnel for each of those.
 |---|---|---|
 | `InvalidStateError: ... Box <ID> is not public; set public: true before opening a tunnel` | The box was created without inbound. It has defaulted to `disabled` since 0.10.5 | Create it with `inbound=InboundNetworkSpec(mode="enabled")`, as the script above does |
 | The server log says `python3: not found` | The image ships no interpreter | Install one into the box first, or start a service the image already has |
+| A working URL starts returning `502 box unreachable` | The server may have exited while the box stayed up | Check the listener on the registered port. For a long-running service, [save the startup command](/cloud/quickstart#persistent-web-server). |
 | The URL resolves but nothing answers | The server bound `127.0.0.1` | Bind `0.0.0.0` — a tunnel arrives on the guest's network interface, not its loopback |
 
 ## Next steps

@@ -12,7 +12,7 @@ Your first report shows **3 orders totaling \$72**. Add another order, rerun the
 
 ![Create a Cloud box, deploy an application, open its HTTPS URL, and publish an update](/assets/diagrams/cloud-deployment-journey.svg)
 
-The report task is temporary; the HTTP service keeps running after it finishes. This guide uses ordinary Python so you can complete the journey with just a Cloud API key. An agent can use the same operations to generate, test, and publish its work.
+The report task uses only standard Python. The [persistent web server](#persistent-web-server) keeps serving the result after the task finishes.
 
 <CardGroup cols={2}>
   <Card title="Deploy with your coding agent" icon="wand-magic-sparkles" href="https://boxlite.ai/agent.md">
@@ -115,9 +115,24 @@ The task writes an HTML file into `/workspace/site`. The HTTP service will publi
 
 ## 3. Create the workspace and publish
 
-The box starts from the `python:alpine` image. Its saved startup command runs an HTTP server on port `8080`; a separate command generates the report.
+Create a box from `python:alpine` and give it a startup command that serves the report.
 
-We keep the service running with idle-stop disabled. The box remains available after your local command exits, so you can open the page and continue working. [Cleanup](#6-keep-or-remove-the-app) is explicit.
+### Persistent web server
+
+Run the server in the foreground as the box's main process (PID 1). Use `exec` for short tasks such as generating the report.
+
+| Job | How to run it | What happens on restart |
+|---|---|---|
+| Serve the report | Save `python -m http.server` as the startup command using `entrypoint` and `cmd` | The server starts again on port `8080` |
+| Generate the report | Run `report.py` with `exec` | The HTML stays on disk in `/workspace/site` without rerunning the script |
+
+<Warning>
+If you start the box with `sleep infinity` and launch the server through `exec`, the server can exit while the box keeps running.
+
+By default, Cloud can end an `exec` session once it has gone five minutes without an attached client. Visiting the preview URL sends HTTP requests to the server but doesn't reconnect the session.
+</Warning>
+
+This example sets `auto_stop=0` to keep the box running between visits. It has no effect on `exec` cleanup. [Stop or remove the box](#6-keep-or-remove-the-app) when you finish to avoid ongoing compute charges.
 
 <Note>
 The tunnel below is public: anyone with its URL can view the report. Use the sample data for this walkthrough.
@@ -282,9 +297,9 @@ Open the returned URL in your browser. You should see **Sales report**, **3 orde
   <img src="/images/cloud/quickstart-sales-report.png" alt="Sales report showing 3 orders totaling 72 dollars" />
 </Frame>
 
-The service is running in your box, not on your workstation. The HTTP startup command binds `0.0.0.0`, and Cloud routes the public URL to its registered port.
+For your own app, bind to `0.0.0.0` on the port you register. Keep the app on the box disk, such as under `/workspace`. Files in `/tmp` disappear when the box stops.
 
-The report generator has finished, but its HTML file and the HTTP service remain. You can find `sales-report` in the console and inspect its status.
+If your app needs to recover from a crash while the box runs, use a supervisor as the startup command. The [deployment guide](https://boxlite.ai/agent.md) shows how to wait for uploaded files and restart a server after it exits.
 
 ## 5. Update the same workspace
 
@@ -323,15 +338,19 @@ npx tsx publish.ts
 
 You should see `Published 4 orders totaling $104`. Refresh the **original URL**: the page now shows **4 orders** and **\$104**.
 
-You reused the same box and service. An agent can follow this loop across turns: edit files, execute tools, inspect the result, and publish an update.
+### Verify a restart
+
+To test recovery, stop `sales-report` in the [console](https://app.boxlite.ai). Wait until it shows **Stopped**, then start it and refresh the original URL.
+
+You should still see **4 orders** and **\$104** without running the report task again. The box started a fresh server and kept the updated HTML on disk.
 
 ## 6. Keep or remove the app
 
-**Keep it online:** no further command is needed. This example disables idle-stop and automatic deletion, so the box continues consuming resources until you stop or remove it. See [Usage and costs](/cloud/box-costs).
+**Keep it online.** This example disables idle-stop and automatic deletion, so the box continues consuming resources until you stop or remove it. See [Usage and costs](/cloud/box-costs).
 
-**Choose a different lifecycle:** you can stop between sessions or configure idle-stop and wake-on-access. The saved HTTP startup command runs when the box starts. Follow [Box lifecycle](/cloud/box-lifecycle) for the policy you need.
+**Let the box sleep between visits.** Choose an idle timeout and leave [wake on access](/cloud/box-lifecycle#wake-on-access) enabled. With `auto_resume=True`, a request to the registered URL can wake the box and run its saved command. Cloud doesn't replay past `exec` calls.
 
-**Finish the walkthrough:** delete the box when you no longer need the report. This removes its files and makes the service unavailable.
+**Finish the walkthrough.** Delete the box when you no longer need the report. This removes its files and makes the service unavailable.
 
 <Tabs>
 <Tab title="CLI">
@@ -418,6 +437,7 @@ Each capability has its own setup and eligibility rules. For example, checkpoint
 | `sales-report` already exists | The SDK scripts reuse it; for CLI, continue with upload and execution if it is this guide's box |
 | Report execution fails | Read the error before opening the URL; a box may already exist, so inspect it in the console and use the cleanup step if abandoning the run |
 | The URL returns `404` | Confirm the report task succeeded and wrote `/workspace/site/index.html` |
-| The URL cannot reach the service | Confirm the box is running, inbound is enabled, and port `8080` is registered; see [Serving HTTP](/cloud/serve-http) |
+| The URL returns `502 box unreachable` while the box is running | Run `boxlite top sales-report` and look for `http.server` with `MAIN` set to `true`. If only `sleep` remains, use the [saved startup command](#persistent-web-server) when creating the box. |
+| The URL cannot reach the service | Check that inbound access is enabled and the server listens on `0.0.0.0:8080`. Confirm the [tunnel](/cloud/serve-http) targets port `8080`. |
 | The browser still shows the old total | Confirm the update printed `$104`, then hard-refresh the original URL |
 | Node reports `Cannot find native binding` | The SDK's platform dependency did not install; check the npm install output, or use the CLI or Python path to complete the guide |
