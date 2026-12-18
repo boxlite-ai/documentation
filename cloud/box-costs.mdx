@@ -83,7 +83,7 @@ The **New Box** dialog quotes what your chosen size costs to run for one hour. T
 | A box you stopped days ago is still adding to your bill | A stopped box keeps its disk and is charged for it until deleted | Delete it, or set `auto_delete` so it clears itself. See [Cost controls](/cloud/cost-controls) |
 | Cost is far higher than the size suggests | Something keeps the box busy, so it never goes idle and `auto_stop` never fires. A busy box is not an idle box | Check what is running inside it, or stop the box explicitly when the work finishes |
 | Creation fails with `auto_delete must be greater than auto_stop` | Both are non-zero but `auto_delete` is not larger | Raise `auto_delete` above `auto_stop`, or set `auto_delete=0` to disable deletion |
-| A request exceeds the allowed CPU, memory, or disk | The request exceeds your plan’s Max Box size or your organization’s configured ceiling | Check [Plan limits](/cloud/plans#the-plans) and the current ceiling in **Billing**, then lower the request |
+| A request exceeds the allowed CPU, memory, or disk | The request exceeds your plan’s Max Box size or your organization’s configured ceiling | Check [Plan limits](https://boxlite.ai/pricing#compare) and the current ceiling in **Billing**, then lower the request |
 
 ## Next steps
 
