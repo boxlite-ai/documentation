@@ -34,11 +34,16 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    {
-      name: "desktop-chromium",
-      use: { browserName: "chromium", viewport: { width: 1440, height: 900 }, colorScheme: "light" },
-    },
-    { name: "mobile-chromium", use: { browserName: "chromium", ...mobile } },
+    ...["light", "dark"].flatMap(colorScheme => [
+      {
+        name: `desktop-chromium-${colorScheme}`,
+        use: { browserName: "chromium", viewport: { width: 1440, height: 900 }, colorScheme },
+      },
+      {
+        name: `mobile-chromium-${colorScheme}`,
+        use: { browserName: "chromium", ...mobile, colorScheme },
+      },
+    ]),
     {
       name: "mobile-webkit",
       use: { browserName: "webkit", ...mobile },

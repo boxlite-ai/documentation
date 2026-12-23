@@ -12,6 +12,7 @@
     { "name": "llms", "command": "python3 scripts/gen-llms-txt.py --check" },
     { "name": "structure", "command": "python3 scripts/check-structure.py ." },
     { "name": "mintlify", "command": "npm run check" },
-    { "name": "frontend", "command": "npm run test:frontend" }
+    { "name": "frontend", "command": "npm run test:frontend" },
+    { "name": "lighthouse", "command": "npm run lighthouse" }
   ]
 }

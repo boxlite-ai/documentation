@@ -10,6 +10,7 @@
 node_modules/
 scripts/frontend/playwright-report/
 scripts/frontend/test-results/
+scripts/frontend/lighthouse-reports/
 
 # Python lint tests
 scripts/__pycache__/

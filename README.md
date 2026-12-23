@@ -21,7 +21,7 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-Open [the local preview](http://localhost:3000). See [frontend checks](CONTRIBUTING.md#frontend-checks) to test the build, links, quickstarts and accessibility.
+Open [the local preview](http://localhost:3000). See [frontend checks](CONTRIBUTING.md#frontend-checks) to test the build, links, quickstarts, accessibility and performance.
 
 ## Publishing changes
 

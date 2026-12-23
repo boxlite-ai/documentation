@@ -13,14 +13,20 @@ export async function expectArticle(page, article) {
 }
 
 export async function openArticle(page, article, colorScheme) {
+  // Use Mintlify's stored preference even when the mobile menu is closed.
+  const narrow = page.viewportSize().width < 768;
+  if (narrow) {
+    await page.addInitScript(theme => localStorage.setItem("isDarkMode", theme), colorScheme);
+  }
   const response = await page.goto(article.path);
   expect(response.ok(), `GET ${article.path} returned ${response.status()}`).toBe(true);
   await expectArticle(page, article);
 
-  // The site defaults to dark even when the operating system prefers light.
-  if (colorScheme === "light") {
+  // Exercise the theme control on desktop and verify the rendered theme on every device.
+  if (!narrow && colorScheme === "light") {
     await page.getByRole("button", { name: "Change theme preference" }).click();
-    await page.getByRole("menuitem", { name: /^Light/ }).click();
+    await page.getByText("Light", { exact: true }).click();
   }
+  await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${colorScheme}\\b`));
   await page.evaluate(() => document.fonts.ready);
 }

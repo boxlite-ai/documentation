@@ -7,13 +7,18 @@
     "check": "mint validate --no-telemetry && mint broken-links --check-snippets --check-redirects --no-telemetry",
     "check:anchors": "mint broken-links --check-anchors --no-telemetry",
     "test:frontend": "playwright test --config scripts/frontend/playwright.config.mjs",
+    "prelighthouse": "node --test scripts/frontend/tests/check-measurements.mjs",
+    "lighthouse": "playwright test --config scripts/frontend/lighthouse.config.mjs",
     "deploy:preview": "scripts/docs-deploy.sh preview",
     "deploy:production": "scripts/docs-deploy.sh production"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
-    "mint": "4.3.205"
+    "lighthouse": "13.9.1",
+    "mint": "4.3.205",
+    "puppeteer-core": "26.3.0",
+    "serve": "14.2.8"
   },
   "overrides": {
     "@mintlify/cli@4.1.205": {
