@@ -11,7 +11,7 @@ description: "Complete, end-to-end guides for shipping something real with BoxLi
 
 Every guide is self-contained and copy-runnable. Placeholders such as `<YOUR_API_KEY>` mark the values you must supply.
 
-Each guide starts from a box that already runs on your machine — see [Installation](/getting-started/installation) and a [quickstart](/getting-started/index).
+Each guide starts from a box that already runs on your machine — see [Installation](/getting-started/installation) and a [quickstart](/getting-started).
 
 ## The box is a tool the model calls
 
@@ -102,15 +102,15 @@ The tables below are organized by goal. Each row gives the recommended box type,
 | Goal | Recommended entry point | Repository example (`boxlite/`) | Concept page |
 |---|---|---|---|
 | Run Claude Code in a sandbox | `SkillBox.call` / drive `box.exec("claude", ...)` directly | `examples/python/06_ai_agents/chat_with_claude.py` · `examples/node/claude_in_boxlite.js` | [run-claude-code](/agent-in-box/run-claude-code) |
-| Use SkillBox (an AI box with skills) | `SkillBox.call` / `install_skill` | `examples/python/06_ai_agents/use_skillbox.py` | [agent-in-box](/agent-in-box/index) |
-| Drive a sandbox with an LLM tool-use loop | `SimpleBox.exec` + LLM | `examples/python/06_ai_agents/drive_box_with_llm.py` · `drive_box_with_minimax.py` | [agent-in-box](/agent-in-box/index) |
+| Use SkillBox (an AI box with skills) | `SkillBox.call` / `install_skill` | `examples/python/06_ai_agents/use_skillbox.py` | [agent-in-box](/agent-in-box) |
+| Drive a sandbox with an LLM tool-use loop | `SimpleBox.exec` + LLM | `examples/python/06_ai_agents/drive_box_with_llm.py` · `drive_box_with_minimax.py` | [agent-in-box](/agent-in-box) |
 
 ### Advanced and remote REST
 
 | Goal | Recommended entry point | Repository example (`boxlite/`) | Concept page |
 |---|---|---|---|
-| Use the native low-level API directly | `Boxlite` + `Box` (native handles) | `examples/python/07_advanced/use_native_api.py` | [architecture](/architecture/index) |
-| Multi-agent orchestration (inter-box messaging) | `boxlite.orchestration.BoxRuntime` / `ManagedBox` | `examples/python/07_advanced/multi_agent/host.py` | [agent-in-box](/agent-in-box/index) |
+| Use the native low-level API directly | `Boxlite` + `Box` (native handles) | `examples/python/07_advanced/use_native_api.py` | [architecture](/architecture) |
+| Multi-agent orchestration (inter-box messaging) | `boxlite.orchestration.BoxRuntime` / `ManagedBox` | `examples/python/07_advanced/multi_agent/host.py` | [agent-in-box](/agent-in-box) |
 | Connect to a remote BoxLite REST service | `Boxlite.rest(BoxliteRestOptions(...))` | `examples/python/08_rest_api/connect_and_list.py` · `examples/node/rest_connect_and_list.js` | — |
 | Switch from local to REST | `Boxlite.rest(...)` | `examples/python/07_advanced/local_to_rest_migration.py` | — |
 
