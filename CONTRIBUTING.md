@@ -203,13 +203,27 @@ Each of these cost real time. They are here so they cost you none.
 
 ---
 
+## Check the docs header and theme
+
+Run `mint dev` and compare the home page with the [website](https://boxlite.ai/)
+and [blog](https://boxlite.ai/blog) at the same width. Check the Scout logo,
+colors, typography and **Sign in** destination. Keep search in the compact
+docs header and the product tabs directly below it.
+
+Check **Light**, **Dark** and **System** on desktop and mobile. The docs have
+their own theme preference. A manual website selection does not transfer to
+the docs subdomain.
+
+On the [Cloud quickstart](cloud/quickstart.mdx), tab to the diagram's expand
+button at mobile width. Its focus ring should stay visible below the sticky header.
+
 ## Where things live
 
 | Path | What it is |
 |---|---|
 | `docs.json` | Navigation, redirects, theme |
 | `AGENTS.md` / `CLAUDE.md` | The content rules |
-| `custom.css` | The terminal/ASCII design system |
+| `custom.css` | BoxLite colors, typography, controls and keyboard focus styles |
 | `llms.txt` | Generated route index — never hand-edit |
 | `scripts/` | Tooling, excluded from the build by `.mintignore` |
 | `cloud/` | Everything BoxLite Cloud. Keep it that way |

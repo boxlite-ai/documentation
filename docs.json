@@ -3,32 +3,37 @@
   "theme": "mint",
   "name": "BoxLite Documentation",
   "colors": {
-    "primary": "#00B0F0",
-    "light": "#38C7FF",
-    "dark": "#0090C8"
+    "primary": "#005A77",
+    "light": "#98E2FC",
+    "dark": "#005A77"
   },
   "appearance": {
-    "default": "dark"
+    "default": "system"
   },
   "fonts": {
     "heading": {
-      "family": "IBM Plex Mono"
+      "family": "Newsreader",
+      "source": "/assets/fonts/newsreader.woff2",
+      "format": "woff2",
+      "weight": 440
     },
     "body": {
-      "family": "Inter"
+      "family": "Manrope",
+      "source": "/assets/fonts/manrope.woff2",
+      "format": "woff2"
     }
   },
   "background": {
     "color": {
       "light": "#FFFFFF",
-      "dark": "#13161B"
+      "dark": "#081725"
     }
   },
   "styling": {
     "codeblocks": {
       "theme": {
-        "light": "github-light",
-        "dark": "github-dark"
+        "light": "github-light-high-contrast",
+        "dark": "github-dark-high-contrast"
       }
     }
   },
@@ -324,20 +329,28 @@
     ]
   },
   "logo": {
-    "light": "/logo/light.png",
+    "light": "/logo/light.svg",
     "href": "https://boxlite.ai",
-    "dark": "/logo/dark.png"
+    "dark": "/logo/dark.svg"
   },
   "navbar": {
     "primary": {
-      "type": "github",
-      "href": "https://github.com/boxlite-ai/boxlite"
+      "type": "button",
+      "label": "Sign in",
+      "href": "https://app.boxlite.ai"
     },
     "links": [
       {
+        "label": "Blog",
+        "href": "https://boxlite.ai/blog"
+      },
+      {
         "label": "Discord",
-        "href": "https://go.boxlite.ai/discord",
-        "icon": "discord"
+        "href": "https://go.boxlite.ai/discord"
+      },
+      {
+        "label": "GitHub",
+        "href": "https://github.com/boxlite-ai/boxlite"
       }
     ]
   },
