@@ -32,7 +32,8 @@ Most new joiners start at `read` (`"push": false`). That is normal — take
 ```bash
 git clone https://github.com/boxlite-ai/documentation.git
 cd documentation
-npm i -g mint    # Mintlify CLI (Node 18+)
+npm ci --ignore-scripts    # Use Node.js 24 and the committed lockfile
+npx playwright install chromium webkit
 brew install gh  # GitHub CLI
 ```
 
@@ -70,8 +71,9 @@ checkout. In Claude Code, run `/reload-plugins` or start a new session.
 ②  edit pages
 ③  npm run dev                        local preview, http://localhost:3000
 ④  git commit -am "docs: ..."
-⑤  npm run check                      mint validate && mint broken-links
-⑥  python3 scripts/lint-docs.py .     the same check CI runs
+⑤  npm run check                      build and check internal links
+   npm run test:frontend              test the rendered site
+⑥  python3 scripts/lint-docs.py .     lint documentation prose
 ⑦  python3 scripts/gen-llms-txt.py    regenerate if you touched nav OR frontmatter
 ⑧  npm run deploy:preview             push + open PR; Mintlify builds a preview
 ⑨  review the *.mintlify.app link     light/dark, desktop/mobile
@@ -103,18 +105,59 @@ for you — and open a PR. Mintlify still builds a preview.
 
 ## What the robots check
 
-`.github/workflows/docs-lint.yml` runs on every PR **and** on every push to
-`main`. Keep the checks in `.agent-tooling/profile.json` aligned with this workflow.
+[Docs lint](.github/workflows/docs-lint.yml) and [Docs frontend](.github/workflows/frontend.yml)
+run on pull requests and pushes to `main`. Keep the blocking commands in
+`.agent-tooling/profile.json` aligned with both workflows.
 
 | CI step | Local command | What it rejects |
 |---|---|---|
 | No soft promises | `python3 scripts/lint-docs.py .` | `coming soon`, `planned`, `not yet supported` — see the soft-promises section in `AGENTS.md` |
-| Docs lint regression tests | `python3 scripts/test-lint-docs.py` | Linting agent audit notes or allowing unapproved subscription statuses |
+| Docs lint regression tests | `python3 scripts/test-lint-docs.py` | Linting dependency files or audit notes, or allowing unapproved subscription statuses |
 | llms.txt in sync | `python3 scripts/gen-llms-txt.py --check` | An `llms.txt` that no longer matches `docs.json` and page frontmatter |
 | Structure | `python3 scripts/check-structure.py .` | Missing navigation targets, MDX hazards, and empty parameter defaults |
 
-`npm run check` (`mint validate && mint broken-links`) is **not** in CI. Run it
-yourself — a broken link ships happily without it.
+### Frontend checks
+
+To reproduce CI after [setup](#setup-once), run both commands from the repository root.
+On Linux, install system libraries with `npx playwright install --with-deps chromium webkit`.
+
+```bash
+npm run check
+npm run test:frontend
+```
+
+| Check | What fails the job |
+| --- | --- |
+| Mintlify | A build error, broken internal route, broken snippet link or missing redirect destination |
+| Playwright journeys | A wrong quickstart URL or heading, a missing Node.js install example, an unreadable deployment diagram or horizontal page overflow |
+| Playwright accessibility | Any axe violation of the tested WCAG A and AA rules through WCAG 2.2 on the home page or either quickstart |
+
+The Mintlify job reports heading fragments with `npm run check:anchors` without failing the job.
+Some existing links target missing sections, including [plan limits](cloud/box-costs.mdx).
+CI skips external link checks.
+
+Keep port `3947` free so Playwright can start its own preview at `http://localhost:3947`.
+The tests exercise desktop Chromium and narrow screens in Chromium and WebKit.
+They cover both light and dark themes.
+
+Only Chromium runs axe. Check keyboard focus and screen reader announcements manually.
+
+For example, both home page cards can link to Cloud and pass the route check.
+The Open source test presses Enter and expects `/getting-started/quickstart`.
+To isolate the failure, run `npm run test:frontend -- journeys.spec.mjs`.
+
+For accessibility failures, open **Docs frontend** → **Playwright** and download
+the **playwright-report** artifact from the run summary within seven days.
+Extract the archive and run `npx playwright show-report` with the directory containing `index.html`.
+Each scan attaches `axe.json` with affected elements and repair guidance.
+
+To review the latest local screenshots and failure traces, run
+`npx playwright show-report scripts/frontend/playwright-report`.
+Contrast and visible-label violations fail the check even when they predate your change.
+
+When updating Mintlify, review the version-specific `overrides` in `package.json`.
+They replace upstream pins for `sharp`, `js-yaml` and `semver` with patched releases.
+Remove each override when its parent ships a patched dependency, then rerun `npm audit` and both checks.
 
 ### The trap: the deploy does not wait for CI
 
@@ -129,6 +172,7 @@ So: **a correct site is not evidence of a green repo.** After anything lands on
 
 ```bash
 gh run list --repo boxlite-ai/documentation --workflow docs-lint.yml --limit 3
+gh run list --repo boxlite-ai/documentation --workflow frontend.yml --limit 3
 ```
 
 ---

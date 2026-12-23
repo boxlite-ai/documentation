@@ -12,16 +12,18 @@ spec.loader.exec_module(lint)
 
 
 class PageDiscoveryTests(unittest.TestCase):
-    def test_agent_audit_notes_are_not_site_content(self):
+    def test_lint_only_reports_site_content(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "docs.json").write_text("{}")
-            note = root / ".agents/state/audit-tasks/request.md"
-            note.parent.mkdir(parents=True)
-            note.write_text("Coming soon: <YOUR_API_KEY>")
+            ignored = [
+                root / ".agents/state/audit-tasks/request.md",
+                root / "node_modules/@mintlify/cli/README.md",
+            ]
             page = root / "guides/example.mdx"
-            page.parent.mkdir()
-            page.write_text(note.read_text())
+            for path in [page, *ignored]:
+                path.parent.mkdir(parents=True)
+                path.write_text("Coming soon: <YOUR_API_KEY>")
 
             for script in ("lint-docs.py", "check-structure.py"):
                 with self.subTest(script=script):
@@ -31,7 +33,8 @@ class PageDiscoveryTests(unittest.TestCase):
                     )
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn(str(page), result.stdout)
-                    self.assertNotIn(str(note), result.stdout)
+                    for path in ignored:
+                        self.assertNotIn(str(path), result.stdout)
 
 
 class SubscriptionStatusTests(unittest.TestCase):

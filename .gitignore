@@ -6,6 +6,11 @@
 !/.claude/settings.json
 .agents/state/
 
+# Local Mintlify and Playwright dependencies and output
+node_modules/
+scripts/frontend/playwright-report/
+scripts/frontend/test-results/
+
 # Python lint tests
 scripts/__pycache__/
 

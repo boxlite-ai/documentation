@@ -14,19 +14,14 @@ Click the green **Use this template** button at the top of this repo to copy the
 
 ## Development
 
-Install the [Mintlify CLI](https://www.npmjs.com/package/mint) to preview your documentation changes locally. To install, use the following command:
+To preview the site with the same Mintlify CLI as CI, use Node.js 24 and run these commands from the repository root.
 
-```
-npm i -g mint
-```
-
-Run the following command at the root of your documentation, where your `docs.json` is located:
-
-```
-mint dev
+```bash
+npm ci --ignore-scripts
+npm run dev
 ```
 
-View your local preview at `http://localhost:3000`.
+Open [the local preview](http://localhost:3000). See [frontend checks](CONTRIBUTING.md#frontend-checks) to test the build, links, quickstarts and accessibility.
 
 ## Publishing changes
 
@@ -36,7 +31,7 @@ Install our GitHub app from your [dashboard](https://dashboard.mintlify.com/sett
 
 ### Troubleshooting
 
-- If your dev environment isn't running: Run `mint update` to ensure you have the most recent version of the CLI.
+- To restore the CLI after a dependency change, run `npm ci --ignore-scripts`.
 - If a page loads as a 404: Make sure you are running in a folder with a valid `docs.json`.
 
 ### Resources
