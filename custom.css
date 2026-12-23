@@ -1,479 +1,304 @@
-/* ============================================================
-   BoxLite docs — ASCII / terminal restyle
-   Mirrors boxlite-ai/boxlite#829 design language:
-   #00B0F0 accent · square corners · dark-default.
-
-   Type system (Daytona-style split — terminal identity, readable prose):
-     headings + code + UI labels → IBM Plex Mono  (set via docs.json fonts.heading)
-     body / prose                → Inter          (set via docs.json fonts.body)
-   custom.css re-asserts mono on the few UI labels that must stay terminal
-   (sidebar group titles, table headers) since they aren't <h*> elements.
-
-   Palette (exact, lifted from the dashboard restyle index.css):
-     dark   bg #13161B  card #1A1D24  code #0D0F13  border #2A2F3A  dim #8C919C
-     light  bg #FFFFFF  card #F3F4F6  code #F7F9FC  border #E2E5EA  dim #6B7079
-     brand  #00B0F0 (hsl 196 100% 47%)
-
-   Surface depth (dark): page #13161B  ‹  card #1A1D24 (lifted)  ‹  code #0D0F13 (recessed terminal)
-   ============================================================ */
-
+/* Shared with boxlite-website/src/components/home/home.css and the Console.
+   Keep Mintlify's own navigation, reading column and light/dark switch. */
 :root {
-  --bl-brand: #00b0f0;
-  --bl-brand-bright: #38c7ff;
-  --bl-dark-bg: #13161b;
-  --bl-dark-card: #1a1d24;
-  --bl-dark-code: #0d0f13;
-  --bl-dark-border: #2a2f3a;
-  --bl-dark-dim: #8c919c;
-  --bl-light-card: #f3f4f6;
-  --bl-light-code: #f7f9fc;
-  --bl-light-border: #e2e5ea;
-  --bl-light-dim: #6b7079;
-  --bl-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", "SF Mono", monospace;
-
-  /* Console-mirrored tokens.
-     Written as the console's own HSL triplets, not re-typed hex, so the two are
-     provably the same value and a drift shows up as a textual diff. Source:
-     the console's shipped stylesheet (`--brand`, `--accent`, `--ring`,
-     `--success`, `--warning`, `--destructive`, `--info`, `--shadow-card*`).
-     Hand-copied hex is how the old `warn #E0A33E` drifted from the console's
-     `43 72% 57%` (#E0B442). */
-  --bl-ring: 196 100% 47%;          /* console --ring: the brand */
-  --bl-accent-light: 220 14% 93%;   /* console --accent, light */
-  --bl-accent-dark: 222 14% 16%;    /* console --accent, dark  */
-
-  --bl-success-light: 137 45% 38%;
-  --bl-warning-light: 38 80% 40%;
-  --bl-danger-light: 5 71% 50%;
-  --bl-info-light: 196 100% 47%;
-
-  --bl-success-dark: 137 60% 60%;
-  --bl-warning-dark: 43 72% 57%;
-  --bl-danger-dark: 5 71% 58%;
-  --bl-info-dark: 196 100% 47%;
-
-  --bl-shadow-card-light: 0 1px 2px #1018280a, 0 8px 24px -10px #1018281a;
-  --bl-shadow-card-hover-light: 0 2px 4px #1018280f, 0 14px 32px -12px #10182824;
-  --bl-shadow-card-dark: 0 1px 2px #0006, 0 10px 28px -8px #0000008c;
-  --bl-shadow-card-hover-dark: 0 2px 4px #00000080, 0 16px 36px -10px #000000a6;
+  --bl-page: #fff;
+  --bl-panel: #fff;
+  --bl-raised: #eff7fa;
+  --bl-ink: #0d3042;
+  --bl-sub: #35596a;
+  --bl-muted: #4c6775;
+  --bl-line: #cddde5;
+  --bl-edge: #617f8c;
+  --bl-action: #005a77;
+  --bl-link: #005f83;
+  --bl-selection: #e4f4fa;
+  --bl-sans: Manrope, Arial, sans-serif;
+  --bl-display: Newsreader, Georgia, serif;
+  --bl-mono: "Commit Mono", ui-monospace, "SF Mono", Consolas, monospace;
 }
 
-/* ------------------------------------------------------------
-   1. Square corners everywhere — the single most defining move
-      of the terminal aesthetic. Genuine circles (avatars, status
-      dots, toggle knobs) are re-rounded just below.
-   ------------------------------------------------------------ */
-*,
-*::before,
-*::after {
-  border-radius: 0 !important;
+html.dark {
+  --bl-page: #081725;
+  --bl-panel: #112739;
+  --bl-raised: #183145;
+  --bl-ink: #f0f6fa;
+  --bl-sub: #b9cdd9;
+  --bl-muted: #9ab3c5;
+  --bl-line: #2c4457;
+  --bl-edge: #89a6ba;
+  --bl-action: #98e2fc;
+  --bl-link: #89dafa;
+  --bl-selection: #1a3a50;
 }
 
-[class*="rounded-full"],
-img[class*="rounded-full"],
-[class*="avatar"],
-[role="switch"],
-[role="switch"] * {
-  border-radius: 9999px !important;
+/* Mintlify registers a single weight in docs.json. Expose the variable
+   range for the same Manrope file so navigation and prose can differ. */
+@font-face {
+  font-family: Manrope;
+  src: url("/assets/fonts/manrope.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
 }
 
-/* ------------------------------------------------------------
-   2. Monospace on every code surface (global family set in
-      docs.json fonts; this guarantees code/kbd too).
-   ------------------------------------------------------------ */
-code,
-pre,
-kbd,
-samp,
-tt {
-  font-family: var(--bl-mono) !important;
+@font-face {
+  font-family: "Commit Mono";
+  src: url("/assets/fonts/commit-mono.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
 }
 
-/* ------------------------------------------------------------
-   3. Accent — brand cyan for selection.
-   ------------------------------------------------------------ */
-::selection {
-  background: var(--bl-brand);
-  color: #ffffff;
+::selection { background: var(--bl-selection); color: var(--bl-ink); }
+
+html :focus-visible { outline: 2px solid var(--bl-action) !important; outline-offset: 2px; }
+
+/* Keep Mintlify's icon definitions out of the tab order after the footer. */
+body > svg[aria-hidden="true"]:has(> symbol) { display: none; }
+
+/* The scroll frame clips outlines drawn outside its viewport. */
+[data-component-part="scroll-area-viewport"]:focus-visible,
+#navigation-items :focus-visible { outline-offset: -2px !important; }
+
+/* Anchor the expand button before Mintlify measures an offscreen image.
+   Otherwise Tab scrolls to the image bottom before the button moves up. */
+#content [data-as="p"]:has(> button[data-ramka-trigger]:only-of-type) { position: relative; }
+
+#content button[data-ramka-trigger]:only-of-type {
+  top: 10px;
+  right: 10px;
+  scroll-margin-block: var(--scroll-mt, 160px) 48px;
 }
 
-/* ------------------------------------------------------------
-   4. Terminal scrollbar — thin, square, on-theme.
-   ------------------------------------------------------------ */
-* {
-  scrollbar-width: thin;
+/* Mirror the website's topbar. Mintlify measures the full header (including
+   tabs or breadcrumbs) into --scroll-mt with 40px of clearance. */
+#navbar {
+  --bar-width: min(1280px, 89vw);
+  --bar-height: 88px;
+  --bar-gap: clamp(10px, 1.25vw, 20px);
 }
-*::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+#navbar div:has(> div > div > #search-bar-entry), #navbar div:has(> .nav-tabs) {
+  width: var(--bar-width);
+  margin-inline: auto;
+  padding-inline: 0;
 }
-*::-webkit-scrollbar-thumb {
-  background: var(--bl-dark-border);
+#navbar div:has(> div > div > #search-bar-entry) { height: var(--bar-height); }
+#navbar div:has(> div > #search-bar-entry) { border: 0; }
+#navbar div:has(> #search-bar-entry) { display: flex; }
+#navbar .nav-logo { width: 139px; height: auto; }
+#sidebar { --mintlify-slot-header-height: calc(88px + var(--topbar-tabs-height, 48px)); }
+#content-side-layout { top: var(--scroll-mt); height: calc(100dvh - var(--scroll-mt)); }
+
+/* Keep Mintlify's menus and controls. Lay out the links, theme and CTA in one row. */
+#navbar div:has(> nav) { display: flex; gap: var(--bar-gap); }
+#navbar nav, #navbar nav ul { display: contents; }
+#navbar .navbar-link, #navbar div:has(> #theme-preference-menu-trigger) { margin: 0; }
+#navbar .navbar-link a, #navbar .nav-tabs-item { font: 600 15px var(--bl-sans); letter-spacing: -.01em; }
+#navbar .navbar-link a { min-height: 44px; }
+#navbar a, #page-context-menu button { color: var(--bl-ink); }
+#navbar .nav-tabs-item { color: var(--bl-sub); text-shadow: none; }
+#navbar a:hover, #navbar .nav-tabs-item:is(:hover, [aria-current]) { color: var(--bl-action); }
+
+#theme-preference-menu-trigger {
+  width: 44px;
+  height: 44px;
+  color: var(--bl-ink);
+  border-radius: 13px;
 }
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--bl-brand);
+#theme-preference-menu-trigger:is(:hover, [aria-expanded=true]) {
+  color: var(--bl-link);
+  background: var(--bl-raised);
 }
-*::-webkit-scrollbar-track {
-  background: transparent;
+#theme-preference-menu-trigger span, #navbar #topbar-cta-button :is(a > span, svg) { display: none; }
+#theme-preference-menu-trigger::before, #navbar #topbar-cta-button a::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  forced-color-adjust: none;
+  mask: url("/assets/icons/sun.svg") center / contain no-repeat;
+}
+.dark #theme-preference-menu-trigger::before { mask-image: url("/assets/icons/moon.svg"); }
+
+#navbar #topbar-cta-button { display: flex; order: 1; }
+#navbar #topbar-cta-button a {
+  gap: 9px;
+  min-height: 42px;
+  padding: 8px 17px;
+  border: 1px solid var(--bl-edge);
+  border-radius: 8px;
+  background: var(--bl-page);
+  font: 680 14px/1.3 var(--bl-sans);
+  letter-spacing: -.015em;
+}
+#navbar #topbar-cta-button span { color: inherit; }
+#navbar #topbar-cta-button a::after { width: 16px; mask-image: url("/assets/icons/arrow-up-right.svg"); }
+.dark #navbar #topbar-cta-button a { color: #e5f6ff; background: #183348; }
+#navbar #topbar-cta-button a:hover { background: var(--bl-raised); border-color: var(--bl-action); }
+
+@media (max-width: 1150px) {
+  #navbar { --bar-width: 92vw; }
+  #navbar .nav-logo { width: 125px; }
+}
+@media (width > 950px) {
+  #navbar div:has(> #search-bar-entry-mobile), #navbar nav li:not(.navbar-link, #topbar-cta-button) { display: none; }
+}
+@media (max-width: 950px) {
+  #navbar { --bar-width: 90vw; --bar-height: 74px; --bar-gap: 4px; }
+  #navbar div:has(> div > #search-bar-entry) { gap: var(--bar-gap); }
+  /* Keep search ahead of the account controls in both visual and tab order. */
+  #navbar div:has(> #search-bar-entry), #navbar div:has(> nav) { flex: none; }
+  #navbar #search-bar-entry {
+    padding: 0;
+    background: transparent;
+    justify-content: center;
+    border: 0;
+  }
+  #navbar #search-bar-entry, #navbar #search-bar-entry-mobile + button { width: 44px; height: 44px; }
+  /* Keep the icon-only button named even when the shortcut is hidden. */
+  #navbar #search-bar-entry [data-search-item="trigger-label"] { position: absolute; clip-path: inset(100%); }
+  #navbar #search-bar-entry > span,
+  #navbar #search-bar-entry-mobile, #navbar #search-bar-entry-mobile + button::after { display: none; }
+  #navbar #search-bar-entry-mobile + button { margin-right: -10px; }
+  #navbar nav li:not(#topbar-cta-button, :has(#theme-preference-menu-trigger)),
+  nav[aria-label="Mobile menu"] li:has(a[href="https://app.boxlite.ai"]) { display: none; }
+}
+@media (max-width: 760px) { #navbar { --bar-width: 89vw; } }
+@media (max-width: 560px) {
+  #navbar { --bar-width: 91vw; --bar-height: 67px; }
+  #navbar .nav-logo { width: 109px; }
+  #navbar #topbar-cta-button a { font-size: 13px; padding-inline: 12px; gap: 5px; }
+  #navbar #topbar-cta-button a::after { width: 14px; }
+}
+@media (max-width: 395px) {
+  #navbar .nav-logo { width: 96px; }
+  #navbar #topbar-cta-button a::after { display: none; }
+}
+@media (max-width: 360px) { #navbar #topbar-cta-button a { font-size: 12px; padding-inline: 9px; } }
+@media (max-width: 345px) {
+  #navbar { --bar-gap: 0; }
+  #navbar .nav-logo { width: 84px; }
+  #navbar #topbar-cta-button a { padding-inline: 7px; }
 }
 
-/* ------------------------------------------------------------
-   5. Cards — flat, bordered terminal surfaces.
+#page-context-menu button { border-color: var(--bl-line); }
+#page-context-menu button:first-child { border-radius: 8px 0 0 8px; }
+#page-context-menu button:last-child { border-radius: 0 8px 8px 0; }
 
-      Hover follows the console's model: the surface shifts to `--accent` and
-      the card lifts on `--shadow-card-hover`. The docs previously lit the
-      border up in brand cyan instead, which read as a different interaction
-      language on an otherwise identical palette — and spent the brand colour
-      on a passive hover, leaving nothing louder for focus.
-   ------------------------------------------------------------ */
-.card {
-  background-color: var(--bl-light-card) !important;
-  border: 1px solid var(--bl-light-border) !important;
-  box-shadow: var(--bl-shadow-card-light) !important;
-  transition: background-color 0.12s ease, box-shadow 0.12s ease !important;
-}
-.card:hover {
-  background-color: hsl(var(--bl-accent-light)) !important;
-  box-shadow: var(--bl-shadow-card-hover-light) !important;
-}
-.dark .card {
-  background-color: var(--bl-dark-card) !important;
-  border-color: var(--bl-dark-border) !important;
-  box-shadow: var(--bl-shadow-card-dark) !important;
-}
-.dark .card:hover {
-  background-color: hsl(var(--bl-accent-dark)) !important;
-  box-shadow: var(--bl-shadow-card-hover-dark) !important;
+#search-bar-entry {
+  color: var(--bl-muted);
+  background: var(--bl-panel);
+  border: 1px solid var(--bl-line);
+  box-shadow: none;
+  border-radius: 8px;
 }
 
-/* ------------------------------------------------------------
-   6. Code blocks — recessed terminal panel.
-      Darker than the page in dark mode; 1px framed in both.
-   ------------------------------------------------------------ */
-.code-block {
-  border: 1px solid var(--bl-light-border) !important;
-  box-shadow: none !important;
-}
-.dark .code-block {
-  border-color: var(--bl-dark-border) !important;
-}
-/* Shiki paints the panel via `background: var(--shiki-dark-bg)`, applied by
-   Mintlify's `.dark .dark:bg-codeblock` rule with !important. We need both a
-   higher-specificity selector AND to rewrite the var (set inline per block). */
-html.dark .code-block div[class*="bg-codeblock"] {
-  --shiki-dark-bg: var(--bl-dark-code) !important;
-  background-color: var(--bl-dark-code) !important;
-}
-html:not(.dark) .code-block div[class*="bg-codeblock"] {
-  background-color: var(--bl-light-code) !important;
+#search-bar-entry:hover { border-color: var(--bl-edge); }
+
+#navigation-items .sidebar-group { margin-top: 4px; }
+#navigation-items .sidebar-group:has([aria-expanded="true"]) { margin-block: 12px; }
+#navigation-items .sidebar-group:first-child { margin-top: 0; }
+
+#navigation-items :is(a, button) {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--bl-sub);
+  border-radius: 8px;
+  text-shadow: none;
 }
 
-/* ------------------------------------------------------------
-   7. Inline code — subtle brand-tinted chip, square, bordered.
-   ------------------------------------------------------------ */
-:not(pre) > code {
-  background-color: rgba(0, 176, 240, 0.07) !important;
-  border: 1px solid var(--bl-light-border) !important;
-  padding: 0.05em 0.34em !important;
-  font-size: 0.86em !important;
-}
-.dark :not(pre) > code {
-  background-color: rgba(0, 176, 240, 0.1) !important;
-  border-color: var(--bl-dark-border) !important;
+#navigation-items :is(a, button):hover { color: var(--bl-ink); background: var(--bl-raised); }
+
+#navigation-items :is(button[data-active-nav-item="true"], a[aria-current="page"]) {
+  color: var(--bl-action);
+  background: var(--bl-selection);
+  font-weight: 700;
 }
 
-/* ------------------------------------------------------------
-   8. Tables — crisp 1px terminal grid; uppercase tracked headers.
-   ------------------------------------------------------------ */
-table.table th,
-table.table td {
-  border: 1px solid var(--bl-light-border) !important;
-}
-.dark table.table th,
-.dark table.table td {
-  border-color: var(--bl-dark-border) !important;
-}
-table.table th {
-  font-family: var(--bl-mono) !important;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.78em;
-  font-weight: 600;
-}
-.dark table.table thead {
-  background-color: var(--bl-dark-card);
-}
-html:not(.dark) table.table thead {
-  background-color: var(--bl-light-card);
+#navigation-items svg[style*="mask-image"] { background-color: currentColor; }
+
+[data-layout-item="toc-title"] { font: 700 14px/24px var(--bl-sans); color: var(--bl-ink); }
+
+#footer a, #table-of-contents-content a { color: var(--bl-muted); }
+#footer a:hover { color: var(--bl-action); }
+#table-of-contents-content a { font-size: 13px; font-weight: 500; }
+#table-of-contents-content a:is(:hover, [aria-current]) { color: var(--bl-action); font-weight: 700; }
+
+/* Newsreader for editorial headings. Compact UI labels stay in Manrope. */
+#header .eyebrow { color: var(--bl-action); font: 700 14px/1.45 var(--bl-sans); }
+
+#page-title,
+#content h2 {
+  font-family: var(--bl-display);
+  font-weight: 440;
+  color: var(--bl-ink);
+  letter-spacing: -0.042em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-/* ------------------------------------------------------------
-   9. Sidebar group titles — terminal section labels.
-      Uppercase, tracked-out, dim — like `■ GENERAL` in the ref.
-   ------------------------------------------------------------ */
-.sidebar-title {
-  font-family: var(--bl-mono) !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.12em !important;
-  font-size: 10px !important;
-  font-weight: 600 !important;
-  color: var(--bl-light-dim) !important;
-}
-.dark .sidebar-title {
-  color: var(--bl-dark-dim) !important;
+#page-title { font-size: clamp(36px, 3.4vw, 46px); line-height: 1.1; }
+#content h2 { font-size: clamp(26px, 2.3vw, 32px); line-height: 1.18; }
+
+#content :is(h3, h4, [data-component-part="card-title"]) {
+  font-family: var(--bl-sans);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+  color: var(--bl-ink);
 }
 
-/* Page eyebrow (section label above the title) — matching terminal label. */
-.eyebrow {
-  font-family: var(--bl-mono) !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.5px !important;
-  font-size: 10px !important;
+#header p, #content { color: var(--bl-sub); font-weight: 500; line-height: 1.65; }
+#content strong, #content th { color: var(--bl-ink); font-weight: 700; }
+#content a.link { color: var(--bl-link); border-color: var(--bl-edge); font-weight: 600; }
+#content a.link:hover { color: var(--bl-action); border-color: currentColor; }
+
+#content :is(.card, .code-block, .code-group) {
+  border: 1px solid var(--bl-line);
+  border-radius: 12px;
+  box-shadow: none;
 }
 
-/* ------------------------------------------------------------
-   10. Steps — brand-cyan numbered markers (kept circular).
-   ------------------------------------------------------------ */
-.steps .step-container [class*="rounded-full"] {
-  background-color: rgba(0, 176, 240, 0.14) !important;
-  border: 1px solid var(--bl-brand) !important;
-  color: var(--bl-brand-bright) !important;
+#content .card { background: var(--bl-panel); }
+
+#content .card[role="link"]:is(:hover, :focus-visible) {
+  border-color: var(--bl-edge) !important;
+  background: var(--bl-raised);
 }
 
-/* ------------------------------------------------------------
-   11. Callouts (Note/Warning/Tip/Info) — flat tinted panel with a
-       thick left accent bar. Recolor Mintlify's blue Note/Info to
-       the brand cyan; amber/green/red keep their semantic hue.
-   ------------------------------------------------------------ */
-.callout {
-  border-width: 1px 1px 1px 3px !important;
-  box-shadow: none !important;
-}
-.dark .callout[class*="blue"] {
-  border-color: var(--bl-brand) !important;
-  background-color: rgba(0, 176, 240, 0.1) !important;
-}
-html:not(.dark) .callout[class*="blue"] {
-  border-color: var(--bl-brand) !important;
-  background-color: rgba(0, 176, 240, 0.07) !important;
+#content [data-component-part="card-title"] { font-size: 18px; }
+
+#content [data-component-part="card-content"] { color: var(--bl-sub); font-size: 15px; line-height: 1.55; }
+
+#content blockquote:not(.sr-only) {
+  border-left: 3px solid var(--bl-action);
+  background: var(--bl-raised);
+  color: var(--bl-sub);
+  padding: 12px 16px;
+  border-radius: 0 8px 8px 0;
 }
 
-/* ------------------------------------------------------------
-   12. Accordions — crisp 1px terminal frame.
-   ------------------------------------------------------------ */
-.accordion-group {
-  border: 1px solid var(--bl-light-border) !important;
-}
-.dark .accordion-group {
-  border-color: var(--bl-dark-border) !important;
+#content table :is(th, td) { border-color: var(--bl-line); padding: 9px 12px; }
+#content table th { background: var(--bl-raised); text-align: left; }
+#content table td { color: var(--bl-sub); }
+
+.dark #content .mermaid .edgeLabel p { color: var(--bl-ink); }
+
+:is(pre, code, kbd, samp) { font-family: var(--bl-mono) !important; }
+
+#content :not(pre) > code {
+  background: var(--bl-raised);
+  color: var(--bl-ink);
+  border-radius: 4px;
+  font-size: 0.88em;
+  font-weight: 450;
+  padding: 0.08em 0.3em;
 }
 
-/* ------------------------------------------------------------
-   13. Navigation directories (目录) — left sidebar nav + right
-       "On this page" TOC in mono, for the terminal directory feel.
-       Body prose stays Inter. 13px to offset mono's wider glyphs.
-   ------------------------------------------------------------ */
-#navigation-items,
-#navigation-items a,
-#table-of-contents-content,
-.toc,
-.toc a,
-nav:has(#table-of-contents-content) {
-  font-family: var(--bl-mono) !important;
-}
-#navigation-items a,
-.toc a {
-  font-size: 13px !important;
+#content :is(.code-block, .code-group) { background: var(--bl-raised); }
+
+#content [data-component-part="code-block-root"] {
+  background-color: var(--bl-panel) !important;
+  border-radius: 10px;
 }
 
-/* ------------------------------------------------------------
-   13a. Header logo — bump from Mintlify's default ~28px to ~40px.
-        Our wordmark is a wide aspect (~2.2:1), and 28px reads too
-        small. Targets the <img> inside the header nav anchor.
-   ------------------------------------------------------------ */
-#navbar a.select-none img,
-#navbar a[href="/"] img {
-  height: 40px !important;
-  max-height: 40px !important;
-  width: auto !important;
-  max-width: none !important;
-}
-
-/* ------------------------------------------------------------
-   13b. Kill Mintlify's sidebar top scroll-fade overlay.
-        Mintlify paints a 32px sticky div that fades from the
-        opaque page color to transparent at the top of the nav.
-        On a flat dark page it's invisible, but our backdrop is a
-        grid + glow — so this opaque rectangle clips the grid in
-        a visible seam. We don't need the fade (grid already soft).
-   ------------------------------------------------------------ */
-.sticky.top-0.pointer-events-none[class*="bg-gradient-to-b"] {
-  background-image: none !important;
-}
-
-
-
-/* ------------------------------------------------------------
-   13c. Sidebar group spacing, by state.
-        Mintlify defaults to `mt-6 lg:mt-8` (32px) between top-level
-        groups. That spacing assumes each group shows several children.
-        Here most groups are collapsed root nodes, i.e. single lines, so
-        a 32px — or even 16px — gap between one-line items reads as a
-        sparse, disconnected list. Collapsed groups therefore sit close
-        together; a group whose children are visible gets real
-        separation, because then it genuinely is a block.
-   ------------------------------------------------------------ */
-#navigation-items .sidebar-group,
-#navigation-items div:has(> .sidebar-group-header) {
-  margin-top: 4px !important;
-}
-#navigation-items .sidebar-group:has([aria-expanded="true"]),
-#navigation-items div:has(> .sidebar-group-header) {
-  margin-top: 14px !important;
-}
-/* A page list directly under a section label needs only a hairline gap. */
-#navigation-items div:has(> .sidebar-group-header) > .sidebar-group {
-  margin-top: 6px !important;
-}
-#navigation-items .sidebar-group:first-child,
-#navigation-items > div > div:first-child {
-  margin-top: 0 !important;
-}
-
-/* ------------------------------------------------------------
-   14. Heading scale for a monospace heading face.
-       fonts.heading is IBM Plex Mono, whose glyphs run ~20% wider and
-       optically heavier than a proportional face at the same px. At
-       Mintlify's default 36/24/20 the page title reads oversized and
-       long titles ("Production best practices") dominate the column.
-       Scaling down one step restores the intended optical hierarchy.
-   ------------------------------------------------------------ */
-#content-area h1, article h1 {
-  font-size: 30px !important;
-  line-height: 36px !important;
-}
-#content-area h2, article h2 {
-  font-size: 21px !important;
-  line-height: 30px !important;
-}
-#content-area h3, article h3 {
-  font-size: 17px !important;
-  line-height: 26px !important;
-}
-
-/* ------------------------------------------------------------
-   15. Focus-visible — the one interaction the docs had no rules for.
-
-       The console defines a deliberate keyboard-focus system on its
-       interactive primitives: a 2px ring in `--ring` (the brand) at low
-       alpha, plus the border promoted to the ring colour. The docs shipped
-       nothing here, so every focused control fell back to Mintlify's
-       default — a different shape and colour on an otherwise matched
-       palette, and weak keyboard affordance in its own right.
-
-       `:focus-visible` (not `:focus`) so a mouse click does not draw a ring;
-       only keyboard traversal does. Order matters: this section is last so
-       it wins over the earlier `border-color` rules without adding
-       specificity hacks.
-   ------------------------------------------------------------ */
-a:focus-visible,
-button:focus-visible,
-summary:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-[role="button"]:focus-visible,
-[role="tab"]:focus-visible,
-[role="switch"]:focus-visible,
-[tabindex]:not([tabindex="-1"]):focus-visible {
-  outline: 1px auto hsl(var(--bl-ring) / 0.5) !important;
-  outline-offset: 1px !important;
-}
-
-/* Cards are links; a focused card gets the ring, and the same surface shift
-   its hover state uses, so keyboard and pointer land in the same place. */
-.card:focus-visible,
-a:focus-visible .card {
-  background-color: hsl(var(--bl-accent-light)) !important;
-  outline: 1px auto hsl(var(--bl-ring) / 0.5) !important;
-  outline-offset: 1px !important;
-}
-.dark .card:focus-visible,
-.dark a:focus-visible .card {
-  background-color: hsl(var(--bl-accent-dark)) !important;
-}
-
-/* The search field is the highest-traffic control on a docs site; give it the
-   full ring treatment the console gives its inputs. */
-#search-bar-entry:focus-visible,
-[id*="search"] input:focus-visible {
-  outline: 1px auto hsl(var(--bl-ring) / 0.5) !important;
-  outline-offset: 1px !important;
-}
-
-/* Never suppress the ring: Mintlify sets `outline: none` on some controls. */
-*:focus-visible {
-  outline-style: auto !important;
-}
-
-/* ------------------------------------------------------------
-   16. Blockquotes — this site's actual note device.
-
-       Measured, not assumed: the reconstructed docs are pure Markdown and use
-       zero MDX components. A DOM check on the running preview returns 0 for
-       `.card`, `.callout`, `.steps` and `.accordion-group` site-wide, while
-       `> ...` blockquotes appear on 54 of 74 pages (292 of them). Mintlify
-       renders those as a bare, class-less <blockquote> with a 4px left border
-       in rgb(37,42,44) — a warm grey that belongs to neither this palette
-       (#2A2F3A is bluer) nor the console's tokens.
-
-       So the emphasis device carrying almost all of the site's asides was the
-       one surface nothing had styled. It gets the brand-cyan accent bar that
-       section 11 intended for Note/Info, on the element that actually exists.
-   ------------------------------------------------------------ */
-#content-area blockquote:not(.sr-only),
-article blockquote:not(.sr-only) {
-  border-left: 3px solid var(--bl-brand) !important;
-  border-top: 0 !important;
-  border-right: 0 !important;
-  border-bottom: 0 !important;
-  background-color: rgba(0, 176, 240, 0.07) !important;
-  padding: 12px 16px !important;
-}
-.dark #content-area blockquote:not(.sr-only),
-.dark article blockquote:not(.sr-only) {
-  background-color: rgba(0, 176, 240, 0.1) !important;
-}
-
-/* ------------------------------------------------------------
-   17. Callout accents — exact console semantic hues.
-
-       Inert today (0 callout elements site-wide), kept because CLAUDE.md
-       directs authors to Mintlify components, so these will render as soon as
-       one is used. Hooks are Mintlify's colour-name classes — the same shape
-       section 11 established — not semantic names, which match nothing.
-
-       Values come from the console's HSL triplets rather than re-typed hex:
-       that is how the old hand-copied `warn #E0A33E` drifted from the
-       console's `43 72% 57%` (#E0B442).
-   ------------------------------------------------------------ */
-html:not(.dark) .callout[class*="amber"],
-html:not(.dark) .callout[class*="yellow"] {
-  border-color: hsl(var(--bl-warning-light)) !important;
-}
-html:not(.dark) .callout[class*="green"] {
-  border-color: hsl(var(--bl-success-light)) !important;
-}
-html:not(.dark) .callout[class*="red"] {
-  border-color: hsl(var(--bl-danger-light)) !important;
-}
-.dark .callout[class*="amber"],
-.dark .callout[class*="yellow"] {
-  border-color: hsl(var(--bl-warning-dark)) !important;
-}
-.dark .callout[class*="green"] {
-  border-color: hsl(var(--bl-success-dark)) !important;
-}
-.dark .callout[class*="red"] {
-  border-color: hsl(var(--bl-danger-dark)) !important;
-}
+#content .code-group [role="tab"] { color: var(--bl-muted); font: 600 13px/1.5 var(--bl-sans); }
+#content .code-group [role="tab"][aria-selected="true"] { color: var(--bl-action); }
