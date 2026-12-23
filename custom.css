@@ -47,10 +47,7 @@ html.dark {
   font-display: swap;
 }
 
-::selection {
-  background: var(--bl-selection);
-  color: var(--bl-ink);
-}
+::selection { background: var(--bl-selection); color: var(--bl-ink); }
 
 html :focus-visible {
   outline: 2px solid var(--bl-action) !important;
@@ -75,87 +72,123 @@ html :focus-visible {
   scroll-margin-block: var(--scroll-mt, 160px) 48px;
 }
 
-/* Match the public header's Scout lockup without changing sticky offsets. */
-#navbar .nav-logo {
-  width: 139px;
-  height: auto;
+/* Mirror the website's topbar. Mintlify measures the full header (including
+   tabs or breadcrumbs) into --scroll-mt with 40px of clearance. */
+#navbar {
+  --bar-width: min(1280px, 89vw);
+  --bar-height: 88px;
+  --bar-gap: clamp(10px, 1.25vw, 20px);
 }
-
-@media (min-width: 1280px) {
-  #navbar a:has(> .nav-logo) {
-    margin-left: 32px;
-  }
+#navbar div:has(> div > div > #search-bar-entry), #navbar div:has(> .nav-tabs) {
+  width: var(--bar-width);
+  margin-inline: auto;
+  padding-inline: 0;
 }
+#navbar div:has(> div > div > #search-bar-entry) { height: var(--bar-height); }
+#navbar div:has(> div > #search-bar-entry) { border: 0; }
+#navbar div:has(> #search-bar-entry) { display: flex; }
+#navbar .nav-logo { width: 139px; height: auto; }
+#sidebar { --mintlify-slot-header-height: calc(88px + var(--topbar-tabs-height, 48px)); }
+#content-side-layout { top: var(--scroll-mt); height: calc(100dvh - var(--scroll-mt)); }
 
-@media (max-width: 640px) {
-  #navbar .nav-logo {
-    width: 96px;
-    margin-left: 2px;
-  }
+/* Keep Mintlify's menus and controls. Lay out the links, theme and CTA in one row. */
+#navbar div:has(> nav) {
+  display: flex;
+  gap: var(--bar-gap);
+  reading-flow: flex-visual;
 }
+#navbar nav, #navbar nav ul { display: contents; }
+#navbar .navbar-link, #navbar div:has(> #theme-preference-menu-trigger) { margin: 0; }
+#navbar .navbar-link a, #navbar .nav-tabs-item { font: 600 15px var(--bl-sans); letter-spacing: -.01em; }
+#navbar .navbar-link a { min-height: 44px; }
+#navbar a, #page-context-menu button { color: var(--bl-ink); }
+#navbar a:hover { color: var(--bl-action); }
+#navbar .nav-tabs-item { color: var(--bl-sub); text-shadow: none; }
+#navbar .nav-tabs-item:is(:hover, [aria-current]) { color: var(--bl-action); }
 
-#navbar .nav-tabs-item {
-  color: var(--bl-sub);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  text-shadow: none;
-}
-
-#navbar .nav-tabs-item:is(:hover, [aria-current]) {
-  color: var(--bl-action);
-}
-
-#navbar a,
-#page-context-menu button {
+#theme-preference-menu-trigger {
+  width: 44px;
+  height: 44px;
   color: var(--bl-ink);
+  border-radius: 13px;
 }
-
-#navbar a[target="_blank"] {
-  font-size: 15px;
-  font-weight: 600;
+#theme-preference-menu-trigger:is(:hover, [aria-expanded=true]) {
+  color: var(--bl-link);
+  background: var(--bl-raised);
 }
-
-#navbar .navbar-link a {
-  min-height: 44px;
+#theme-preference-menu-trigger span, #navbar #topbar-cta-button :is(a > span, svg) { display: none; }
+#theme-preference-menu-trigger::before, #navbar #topbar-cta-button a::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  forced-color-adjust: none;
+  mask: url("/assets/icons/sun.svg") center / contain no-repeat;
 }
+.dark #theme-preference-menu-trigger::before { mask-image: url("/assets/icons/moon.svg"); }
 
-#navbar a:hover {
-  color: var(--bl-action);
-}
-
-/* Mintlify paints the primary button's fill on a separate child. */
-#navbar a[href="https://app.boxlite.ai"][target="_blank"] {
+#navbar #topbar-cta-button { display: flex; order: 1; }
+#navbar #topbar-cta-button a {
+  gap: 9px;
   min-height: 42px;
-  padding-inline: 17px;
+  padding: 8px 17px;
   border: 1px solid var(--bl-edge);
   border-radius: 8px;
-  background: var(--bl-panel);
-  font-size: 14px;
-  font-weight: 650;
+  background: var(--bl-page);
+  font: 680 14px/1.3 var(--bl-sans);
+  letter-spacing: -.015em;
+}
+#navbar #topbar-cta-button span { color: inherit; }
+#navbar #topbar-cta-button a::after { width: 16px; mask-image: url("/assets/icons/arrow-up-right.svg"); }
+.dark #navbar #topbar-cta-button a { color: #e5f6ff; background: #183348; }
+#navbar #topbar-cta-button a:hover { background: var(--bl-raised); border-color: var(--bl-action); }
+
+@media (max-width: 1150px) {
+  #navbar { --bar-width: 92vw; }
+  #navbar .nav-logo { width: 125px; }
+}
+@media (width > 950px) {
+  #navbar div:has(> #search-bar-entry-mobile), #navbar nav li:not(.navbar-link, #topbar-cta-button) { display: none; }
+}
+@media (max-width: 950px) {
+  #navbar { --bar-width: 90vw; --bar-height: 74px; --bar-gap: 4px; }
+  #navbar div:has(> div > #search-bar-entry) { gap: var(--bar-gap); }
+  /* Keep search ahead of the account controls in both visual and tab order. */
+  #navbar div:has(> #search-bar-entry), #navbar div:has(> nav) { flex: none; }
+  #navbar #search-bar-entry {
+    padding: 0;
+    background: transparent;
+    justify-content: center;
+    border: 0;
+  }
+  #navbar #search-bar-entry, #navbar #search-bar-entry-mobile + button { width: 44px; height: 44px; }
+  #navbar #search-bar-entry > span, #navbar #search-bar-entry > div > div,
+  #navbar #search-bar-entry-mobile, #navbar #search-bar-entry-mobile + button::after { display: none; }
+  #navbar #search-bar-entry-mobile + button { margin-right: -10px; }
+  #navbar nav li:not(#topbar-cta-button),
+  nav[aria-label="Mobile menu"] li:has(a[href="https://app.boxlite.ai"]) { display: none; }
+}
+@media (max-width: 760px) { #navbar { --bar-width: 89vw; } }
+@media (max-width: 560px) {
+  #navbar { --bar-width: 91vw; --bar-height: 67px; }
+  #navbar .nav-logo { width: 109px; }
+  #navbar #topbar-cta-button a { font-size: 13px; padding-inline: 12px; gap: 5px; }
+  #navbar #topbar-cta-button a::after { width: 14px; }
+}
+@media (max-width: 395px) {
+  #navbar .nav-logo { width: 96px; }
+  #navbar #topbar-cta-button a::after { display: none; }
+}
+@media (max-width: 360px) { #navbar #topbar-cta-button a { font-size: 12px; padding-inline: 9px; } }
+@media (max-width: 345px) {
+  #navbar { --bar-gap: 0; }
+  #navbar .nav-logo { width: 84px; }
+  #navbar #topbar-cta-button a { padding-inline: 7px; }
 }
 
-#navbar a[href="https://app.boxlite.ai"][target="_blank"]:hover {
-  background: var(--bl-raised);
-  border-color: var(--bl-action);
-}
-
-#navbar a[href="https://app.boxlite.ai"] :is(span, svg) {
-  color: inherit;
-  background: transparent;
-}
-
-#page-context-menu button {
-  border-color: var(--bl-line);
-}
-
-#page-context-menu button:first-child {
-  border-radius: 8px 0 0 8px;
-}
-
-#page-context-menu button:last-child {
-  border-radius: 0 8px 8px 0;
-}
+#page-context-menu button { border-color: var(--bl-line); }
+#page-context-menu button:first-child { border-radius: 8px 0 0 8px; }
+#page-context-menu button:last-child { border-radius: 0 8px 8px 0; }
 
 #search-bar-entry {
   color: var(--bl-muted);
@@ -165,21 +198,11 @@ html :focus-visible {
   border-radius: 8px;
 }
 
-#search-bar-entry:hover {
-  border-color: var(--bl-edge);
-}
+#search-bar-entry:hover { border-color: var(--bl-edge); }
 
-#navigation-items .sidebar-group {
-  margin-top: 4px;
-}
-
-#navigation-items .sidebar-group:has([aria-expanded="true"]) {
-  margin-block: 12px;
-}
-
-#navigation-items .sidebar-group:first-child {
-  margin-top: 0;
-}
+#navigation-items .sidebar-group { margin-top: 4px; }
+#navigation-items .sidebar-group:has([aria-expanded="true"]) { margin-block: 12px; }
+#navigation-items .sidebar-group:first-child { margin-top: 0; }
 
 #navigation-items :is(a, button) {
   font-size: 14px;
@@ -200,22 +223,12 @@ html :focus-visible {
   font-weight: 700;
 }
 
-#navigation-items svg[style*="mask-image"] {
-  background-color: currentColor;
-}
+#navigation-items svg[style*="mask-image"] { background-color: currentColor; }
 
-[data-layout-item="toc-title"] {
-  font: 700 14px/24px var(--bl-sans);
-  color: var(--bl-ink);
-}
+[data-layout-item="toc-title"] { font: 700 14px/24px var(--bl-sans); color: var(--bl-ink); }
 
-#footer a {
-  color: var(--bl-muted);
-}
-
-#footer a:hover {
-  color: var(--bl-action);
-}
+#footer a { color: var(--bl-muted); }
+#footer a:hover { color: var(--bl-action); }
 
 #table-of-contents-content a {
   color: var(--bl-muted);
@@ -298,9 +311,7 @@ html :focus-visible {
   background: var(--bl-raised);
 }
 
-#content [data-component-part="card-title"] {
-  font-size: 18px;
-}
+#content [data-component-part="card-title"] { font-size: 18px; }
 
 #content [data-component-part="card-content"] {
   color: var(--bl-sub);
@@ -326,13 +337,9 @@ html :focus-visible {
   text-align: left;
 }
 
-#content table td {
-  color: var(--bl-sub);
-}
+#content table td { color: var(--bl-sub); }
 
-:is(pre, code, kbd, samp) {
-  font-family: var(--bl-mono) !important;
-}
+:is(pre, code, kbd, samp) { font-family: var(--bl-mono) !important; }
 
 #content :not(pre) > code {
   background: var(--bl-raised);
@@ -360,6 +367,4 @@ html :focus-visible {
   font: 600 13px/1.5 var(--bl-sans);
 }
 
-#content .code-group [role="tab"][aria-selected="true"] {
-  color: var(--bl-action);
-}
+#content .code-group [role="tab"][aria-selected="true"] { color: var(--bl-action); }

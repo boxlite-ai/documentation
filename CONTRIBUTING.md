@@ -206,9 +206,14 @@ Each of these cost real time. They are here so they cost you none.
 ## Check the docs header and theme
 
 Run `mint dev` and compare the home page with the [website](https://boxlite.ai/)
-and [blog](https://boxlite.ai/blog) at the same width. Check the Scout logo,
-colors, typography and **Sign in** destination. Keep search in the compact
-docs header and the product tabs directly below it.
+and [blog](https://boxlite.ai/blog) at the same width. The Scout logo, theme
+switch and **Sign in** button should have the same size and position on all
+three sites. Test at 1440 px and 390 px, then resize across the 950 px
+breakpoint. The top row should keep search visible throughout.
+
+Check the product tabs on desktop and open **Navigation** on mobile.
+Scroll down and confirm that the sticky header clears the sidebar and
+the first heading when you follow a link in **On this page**.
 
 Check **Light**, **Dark** and **System** on desktop and mobile. The docs have
 their own theme preference. A manual website selection does not transfer to
