@@ -145,6 +145,7 @@ def main() -> int:
         p
         for p in [*root.rglob("*.md"), *root.rglob("*.mdx")]
         if not (p.parent == root and p.name in SKIP_FILES)
+        and not p.is_relative_to(root / ".agents" / "state")
         and "scripts" not in p.parts
         and "node_modules" not in p.parts
         and ".git" not in p.parts

@@ -1,10 +1,13 @@
 # macOS
 .DS_Store
 
-# Local agent tooling: launch config and task worktrees. Mintlify already
-# ignores .claude when it builds; git must too, or a worktree copy of the
-# whole site gets committed.
-.claude/
+# Share the bootstrap settings. Keep local overrides and task worktrees private.
+**/.claude/*
+!/.claude/settings.json
+.agents/state/
+
+# Python lint tests
+scripts/__pycache__/
 
 # Scratch context written by the docs-sync workflow
 .docs-sync/

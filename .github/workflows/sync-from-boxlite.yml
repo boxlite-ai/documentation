@@ -144,8 +144,9 @@ jobs:
 
             Then:
 
-            1. Read AGENTS.md and CLAUDE.md at the repo root. They own the conventions,
-               the source-to-docs mapping, and the decision framework. Follow them.
+            1. Read AGENTS.md and CLAUDE.md at the repo root for the documentation
+               conventions, source-to-docs mapping, and decision framework. Follow
+               the steps in this prompt for unattended sync and PR creation.
             2. Decide whether this PR changes anything a reader of the docs would observe.
                Internal refactoring, tests and CI changes do not. API changes, new
                capabilities, changed defaults and changed behaviour do.
@@ -175,7 +176,9 @@ jobs:
             is treated as a failure, because that is indistinguishable from this action
             never having run at all — which is exactly what went unnoticed here before.
 
+          # Keep interactive project hooks out of the unattended sync job.
           claude_args: |
+            --setting-sources user
             --allowedTools "Read,Write,Edit,Glob,Grep,Bash(git:*),Bash(gh:*),Bash(python3:*)"
 
       # The whole point of this step: a silent no-op can never again look green.
