@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { budgets, medians } from "./measurements.mjs";
+import { budgets, fontIssues, medians } from "./measurements.mjs";
 
 const target = { url: "https://docs.boxlite.ai/", device: "mobile", runs: 3 };
 function sample(bytes, lcp) {
@@ -47,4 +47,23 @@ test("production warns at either threshold without failing a deployment", () => 
   const result = budgets({ bytes: 819200, blockingMs: 100 }, true);
   assert.equal(result.warnings.length, 2);
   assert.deepEqual(result.failures, []);
+});
+
+test("font budget counts successful responses and rejects missing, duplicate or blocked faces", () => {
+  const font = (name, resourceSize) => ({
+    url: `${target.url}assets/fonts/${name}.woff2`, resourceType: "Font", statusCode: 200, resourceSize,
+  });
+  const manrope = font("manrope", 24532);
+  const newsreader = font("newsreader", 23676);
+  const mono = font("commit-mono", 33712);
+  const check = (...items) => fontIssues({
+    finalUrl: target.url, audits: { "network-requests": { details: { items } } },
+  });
+  assert.deepEqual(check(manrope, newsreader, mono, { resourceType: "Script" }), []);
+  assert.match(check(manrope, newsreader, { ...mono, resourceSize: 33713 })[0], /81921 bytes/);
+  assert.match(check(manrope, mono)[0], /Missing font: .*newsreader/);
+  assert.match(check(manrope, newsreader, mono, mono)[0], /Unexpected font request/);
+  assert.match(check(manrope, { ...newsreader, statusCode: -1, resourceSize: 0 }, mono)[0], /Font failed/);
+  assert.match(check(manrope, { ...newsreader, url: "https://cdn.example.org/newsreader.woff2" }, mono)[0],
+    /Unexpected font request/);
 });

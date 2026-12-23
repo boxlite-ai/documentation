@@ -15,6 +15,10 @@
   --bl-sans: Manrope, Arial, sans-serif;
   --bl-display: Newsreader, Georgia, serif;
   --bl-mono: "Commit Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-family-body-custom: var(--bl-sans);
+  --font-family-headings-custom: var(--bl-display);
+  --font-weight-headings-custom: 440;
+  --font-paper-mono: var(--bl-mono);
 }
 
 html.dark {
@@ -31,8 +35,7 @@ html.dark {
   --bl-selection: #1a3a50;
 }
 
-/* Mintlify registers a single weight in docs.json. Expose the variable
-   range for the same Manrope file so navigation and prose can differ. */
+/* CSS keeps the font URLs on the current origin, including hosted previews. */
 @font-face {
   font-family: Manrope;
   src: url("/assets/fonts/manrope.woff2") format("woff2");
@@ -40,11 +43,36 @@ html.dark {
   font-display: swap;
 }
 
+/* Mintlify preloads its Inter face. Reuse the Manrope request for that slot. */
+@font-face {
+  font-family: Inter;
+  src: url("/assets/fonts/manrope.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Newsreader;
+  src: url("/assets/fonts/newsreader.woff2") format("woff2");
+  font-weight: 440;
+  font-display: swap;
+}
+
+/* Load extended characters only when a code sample uses them. */
 @font-face {
   font-family: "Commit Mono";
   src: url("/assets/fonts/commit-mono.woff2") format("woff2");
   font-weight: 200 700;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2500-257F;
+}
+
+@font-face {
+  font-family: "Commit Mono";
+  src: url("/assets/fonts/commit-mono-extra.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+  unicode-range: U+0100-1FFF, U+2070-218F, U+2200-24FF, U+2580-FFFF;
 }
 
 ::selection { background: var(--bl-selection); color: var(--bl-ink); }
