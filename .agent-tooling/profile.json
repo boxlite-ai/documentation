@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "profile": "documentation",
+  "repository": "boxlite-ai/documentation",
+  "tooling": {
+    "repository": "boxlite-ai/agent-tooling",
+    "ref": "main"
+  },
+  "checks": [
+    { "name": "lint", "command": "python3 scripts/lint-docs.py ." },
+    { "name": "test", "command": "python3 scripts/test-lint-docs.py" },
+    { "name": "llms", "command": "python3 scripts/gen-llms-txt.py --check" },
+    { "name": "structure", "command": "python3 scripts/check-structure.py ." }
+  ]
+}

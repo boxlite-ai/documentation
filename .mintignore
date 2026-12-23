@@ -7,6 +7,10 @@ drafts/
 *.draft.mdx
 
 # Tooling — not docs content
+.agent-tooling/
+.codex/
+AGENTS.md
+CLAUDE.md
 scripts/
 package.json
 package-lock.json

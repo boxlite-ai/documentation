@@ -43,6 +43,22 @@ gh repo fork boxlite-ai/documentation --remote=false
 git remote add fork https://github.com/<YOUR_GITHUB_USER>/documentation.git
 ```
 
+### Agent tooling
+
+To use [BoxLite agent tooling](https://github.com/boxlite-ai/agent-tooling#get-started),
+check the prerequisites and review any custom Git hooks first. Run the installer
+from each worktree to set its Git hooks and refresh the managed sections of
+`AGENTS.md` and `CLAUDE.md`.
+
+```bash
+./.agent-tooling/install.sh
+git config --worktree --get core.hooksPath
+```
+
+In Codex, start a new task and review the project and plugin hooks with
+`/hooks`. For linked worktrees, Codex reads `.codex/hooks.json` from the main
+checkout. In Claude Code, run `/reload-plugins` or start a new session.
+
 ---
 
 ## The lifecycle
@@ -88,12 +104,14 @@ for you — and open a PR. Mintlify still builds a preview.
 ## What the robots check
 
 `.github/workflows/docs-lint.yml` runs on every PR **and** on every push to
-`main`. Two steps, both of which you can run locally in a second:
+`main`. Keep the checks in `.agent-tooling/profile.json` aligned with this workflow.
 
 | CI step | Local command | What it rejects |
 |---|---|---|
 | No soft promises | `python3 scripts/lint-docs.py .` | `coming soon`, `planned`, `not yet supported` — see the soft-promises section in `AGENTS.md` |
+| Docs lint regression tests | `python3 scripts/test-lint-docs.py` | Linting agent audit notes or allowing unapproved subscription statuses |
 | llms.txt in sync | `python3 scripts/gen-llms-txt.py --check` | An `llms.txt` that no longer matches `docs.json` and page frontmatter |
+| Structure | `python3 scripts/check-structure.py .` | Missing navigation targets, MDX hazards, and empty parameter defaults |
 
 `npm run check` (`mint validate && mint broken-links`) is **not** in CI. Run it
 yourself — a broken link ships happily without it.

@@ -1,5 +1,7 @@
-"""Keep approved subscription statuses scoped to their exact page and rows."""
+"""Regression tests for the documentation linters."""
 import importlib.util
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +9,29 @@ from pathlib import Path
 spec = importlib.util.spec_from_file_location("lint_docs", Path(__file__).with_name("lint-docs.py"))
 lint = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lint)
+
+
+class PageDiscoveryTests(unittest.TestCase):
+    def test_agent_audit_notes_are_not_site_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "docs.json").write_text("{}")
+            note = root / ".agents/state/audit-tasks/request.md"
+            note.parent.mkdir(parents=True)
+            note.write_text("Coming soon: <YOUR_API_KEY>")
+            page = root / "guides/example.mdx"
+            page.parent.mkdir()
+            page.write_text(note.read_text())
+
+            for script in ("lint-docs.py", "check-structure.py"):
+                with self.subTest(script=script):
+                    result = subprocess.run(
+                        [sys.executable, Path(__file__).with_name(script), root],
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(str(page), result.stdout)
+                    self.assertNotIn(str(note), result.stdout)
 
 
 class SubscriptionStatusTests(unittest.TestCase):
