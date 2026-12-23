@@ -226,6 +226,18 @@ Use Tab and Shift+Tab to check that focus follows the visible controls. On
 desktop, Tab moves from **GitHub** to the theme switch and then **Sign in**.
 On mobile, the same sequence starts at **Search**.
 
+Check these interactions with the keyboard and a screen reader.
+
+- The logo in the header and the mobile drawer should announce **BoxLite
+  home** in both themes. It opens the website.
+- Open the theme menu, choose **Light** and reopen it. Only **Light** should
+  be checked. Escape should return focus to the switch.
+- At mobile width, open **More actions** and listen for the dialog name.
+  In **Navigation**, a scrollable list should announce **Documentation menu**
+  before you reach the first link.
+- Press Enter on the **BoxLite Cloud** tab. Focus should reach the new page
+  heading. Follow a heading link and go back to check scroll restoration.
+
 With Chrome installed and `mint dev` running, run the browser tests from a
 second terminal. Set `DOCS_URL` if the preview uses a different port.
 

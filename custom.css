@@ -49,25 +49,18 @@ html.dark {
 
 ::selection { background: var(--bl-selection); color: var(--bl-ink); }
 
-html :focus-visible {
-  outline: 2px solid var(--bl-action) !important;
-  outline-offset: 2px;
-}
+html :focus-visible { outline: 2px solid var(--bl-action) !important; outline-offset: 2px; }
 
 /* Keep Mintlify's icon definitions out of the tab order after the footer. */
 body > svg[aria-hidden="true"]:has(> symbol) { display: none; }
 
 /* The scroll frame clips outlines drawn outside its viewport. */
 [data-component-part="scroll-area-viewport"]:focus-visible,
-#navigation-items :focus-visible {
-  outline-offset: -2px !important;
-}
+#navigation-items :focus-visible { outline-offset: -2px !important; }
 
 /* Anchor the expand button before Mintlify measures an offscreen image.
    Otherwise Tab scrolls to the image bottom before the button moves up. */
-#content [data-as="p"]:has(> button[data-ramka-trigger]:only-of-type) {
-  position: relative;
-}
+#content [data-as="p"]:has(> button[data-ramka-trigger]:only-of-type) { position: relative; }
 
 #content button[data-ramka-trigger]:only-of-type {
   top: 10px;
@@ -253,21 +246,9 @@ body > svg[aria-hidden="true"]:has(> symbol) { display: none; }
   color: var(--bl-ink);
 }
 
-#header p,
-#content {
-  color: var(--bl-sub);
-  font-weight: 500;
-  line-height: 1.65;
-}
-
+#header p, #content { color: var(--bl-sub); font-weight: 500; line-height: 1.65; }
 #content strong, #content th { color: var(--bl-ink); font-weight: 700; }
-
-#content a.link {
-  color: var(--bl-link);
-  border-color: var(--bl-edge);
-  font-weight: 600;
-}
-
+#content a.link { color: var(--bl-link); border-color: var(--bl-edge); font-weight: 600; }
 #content a.link:hover { color: var(--bl-action); border-color: currentColor; }
 
 #content :is(.card, .code-block, .code-group) {
@@ -285,11 +266,7 @@ body > svg[aria-hidden="true"]:has(> symbol) { display: none; }
 
 #content [data-component-part="card-title"] { font-size: 18px; }
 
-#content [data-component-part="card-content"] {
-  color: var(--bl-sub);
-  font-size: 15px;
-  line-height: 1.55;
-}
+#content [data-component-part="card-content"] { color: var(--bl-sub); font-size: 15px; line-height: 1.55; }
 
 #content blockquote:not(.sr-only) {
   border-left: 3px solid var(--bl-action);
@@ -323,9 +300,5 @@ body > svg[aria-hidden="true"]:has(> symbol) { display: none; }
   border-radius: 10px;
 }
 
-#content .code-group [role="tab"] {
-  color: var(--bl-muted);
-  font: 600 13px/1.5 var(--bl-sans);
-}
-
+#content .code-group [role="tab"] { color: var(--bl-muted); font: 600 13px/1.5 var(--bl-sans); }
 #content .code-group [role="tab"][aria-selected="true"] { color: var(--bl-action); }
