@@ -1,5 +1,27 @@
 import assert from "node:assert/strict";
 
+// A blocked preload can report zero bytes. Check delivery before counting savings.
+export function fontIssues(report) {
+  const expected = new Set(["manrope", "newsreader", "commit-mono"].map(name =>
+    new URL(`/assets/fonts/${name}.woff2`, report.finalUrl).href
+  ));
+  const issues = [];
+  let bytes = 0;
+  for (const request of report.audits["network-requests"]?.details?.items ?? []) {
+    if (request.resourceType !== "Font") continue;
+    const { url, statusCode, resourceSize } = request;
+    if (!expected.delete(url)) issues.push(`Unexpected font request: ${url}`);
+    if (statusCode !== 200 || !Number.isFinite(resourceSize) || resourceSize <= 0) {
+      issues.push(`Font failed: ${url} (status ${statusCode}, ${resourceSize} bytes)`);
+    } else {
+      bytes += resourceSize;
+    }
+  }
+  for (const url of expected) issues.push(`Missing font: ${url}`);
+  if (bytes > 80 * 1024) issues.push(`Font bodies total ${bytes} bytes (> 80 KiB)`);
+  return issues;
+}
+
 export function medians(reports, { url, device, runs }) {
   assert.equal(reports.length, runs, "Incomplete Lighthouse collection");
   for (const report of reports) {

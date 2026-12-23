@@ -178,7 +178,7 @@ To run one device, use `npm run lighthouse -- --project=mobile` or substitute `d
 
 Each device loads the home page and both quickstarts five times each in fresh browsers.
 Every sample must match the URL, heading and device and contain all six metrics.
-CI evaluates each metric's median separately for each page and device.
+CI checks [font delivery](#font-delivery) on every load and evaluates each metric's median separately for each page and device.
 
 | Metric | Local result |
 | --- | --- |
@@ -191,7 +191,8 @@ CI evaluates each metric's median separately for each page and device.
 
 When Mintlify reports a successful deployment from `main` to
 [docs.boxlite.ai](https://docs.boxlite.ai), CI measures the live home page three times
-per device. This diagnostic warns at 800 KiB transferred or 100 ms of Total Blocking Time.
+per device. This diagnostic warns at 800 KiB transferred, 100 ms of Total Blocking Time
+or a failed font check.
 Publishing runs independently.
 
 A later deployment can replace the page before the check runs.
@@ -201,6 +202,42 @@ Open the **Docs Lighthouse** run and download **lighthouse-mobile** or
 **lighthouse-desktop** within seven days. Each completed measurement produces
 an HTML report and raw JSON, including when a budget fails. Local reports appear in
 `scripts/frontend/lighthouse-reports/`.
+
+### Font delivery
+
+Keep font sources in [custom.css](custom.css). Mintlify can turn local font paths
+in `docs.json` into cross-origin preloads on hosted pages. A blocked font can
+count as zero bytes in Lighthouse even when readers see a fallback font.
+
+On the home page and both quickstarts, expect one successful request each for
+Manrope, Newsreader and Commit Mono from the page's origin. The combined response
+bodies must fit in 80 KiB. The Inter rule points Mintlify's default preload at
+Manrope so the browser can reuse the download.
+
+To verify a hosted preview, disable the browser cache and reload with the
+**Font** filter in **Network**. Check **Rendered Fonts** in **Elements** for
+the heading, prose and a code sample. The [concurrency guide](development/concurrent-exec-deadlock.mdx)
+also uses symbols such as `✓` that load `commit-mono-extra.woff2`.
+
+To regenerate the files, install [FontTools](https://fonttools.readthedocs.io/en/latest/)
+with its `woff` extra. Use the original variable fonts from the
+[theme commit](https://github.com/boxlite-ai/documentation/commit/5486410e5d5e36b593d9cf84ef91d77a6a221ca1).
+Keep the licenses in `assets/fonts/`.
+
+```bash
+work=$(mktemp -d)
+git show 5486410:assets/fonts/newsreader.woff2 > "$work/newsreader.woff2"
+git show 5486410:assets/fonts/commit-mono.woff2 > "$work/code.woff2"
+fonttools varLib.instancer --no-recalc-timestamp "$work/newsreader.woff2" wght=440 -o assets/fonts/newsreader.woff2
+fonttools varLib.instancer --no-recalc-timestamp "$work/code.woff2" ital=0 -o "$work/upright.woff2"
+fonttools subset "$work/upright.woff2" --flavor=woff2 --layout-features='*' \
+  --unicodes='U+0000-00FF,U+2000-206F,U+2190-21FF,U+2500-257F' --output-file=assets/fonts/commit-mono.woff2
+fonttools subset "$work/upright.woff2" --flavor=woff2 --layout-features='*' \
+  --unicodes='U+0100-1FFF,U+2070-218F,U+2200-24FF,U+2580-FFFF' --output-file=assets/fonts/commit-mono-extra.woff2
+```
+
+Keep both character ranges aligned with the CSS `unicode-range` declarations.
+Run `npm run lighthouse` after changing the files or the theme.
 
 ### The trap: the deploy does not wait for CI
 

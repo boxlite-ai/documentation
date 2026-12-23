@@ -10,19 +10,6 @@
   "appearance": {
     "default": "system"
   },
-  "fonts": {
-    "heading": {
-      "family": "Newsreader",
-      "source": "/assets/fonts/newsreader.woff2",
-      "format": "woff2",
-      "weight": 440
-    },
-    "body": {
-      "family": "Manrope",
-      "source": "/assets/fonts/manrope.woff2",
-      "format": "woff2"
-    }
-  },
   "background": {
     "color": {
       "light": "#FFFFFF",
