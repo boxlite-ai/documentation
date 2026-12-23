@@ -168,7 +168,9 @@ Remove each override when its parent ships a patched dependency, then rerun `npm
 
 ### Lighthouse budgets
 
-Keep port `3948` free and install Bash and `unzip` on macOS or Linux.
+Install stable Google Chrome, Bash and `unzip` on macOS or Linux. Keep port `3948` free.
+Lighthouse uses the system Chrome installation so [Ubuntu can sandbox it](https://pptr.dev/troubleshooting#issues-with-apparmor-on-ubuntu).
+
 Lighthouse measures a fresh `mint export` over a local HTTP server with compression.
 This keeps the development server's uncompressed scripts out of the transfer measurement.
 

@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { chromium, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import lighthouse from "lighthouse";
 import desktop from "lighthouse/core/config/desktop-config.js";
 import puppeteer from "puppeteer-core";
@@ -11,11 +11,8 @@ const runs = live ? 3 : 5;
 const articles = live ? [home] : [home, local, cloud];
 
 async function measure(article, url, device, reportPath) {
-  // A fresh profile prevents a warm cache from masking the download cost.
-  const browser = await puppeteer.launch({
-    executablePath: chromium.executablePath(),
-    args: ["--disable-dev-shm-usage"],
-  });
+  // Ubuntu's AppArmor profile covers the system installation of Chrome.
+  const browser = await puppeteer.launch({ channel: "chrome" });
   try {
     const page = await browser.newPage();
     const flags = { onlyCategories: ["performance", "accessibility"], output: "html" };
