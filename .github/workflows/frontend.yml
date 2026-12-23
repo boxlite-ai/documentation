@@ -1,0 +1,55 @@
+name: Docs frontend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-frontend-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  frontend:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [Mintlify, Playwright]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      - name: Validate build, internal links, snippets and redirects
+        if: matrix.check == 'Mintlify'
+        run: npm run check
+      - name: Report unresolved heading anchors
+        if: matrix.check == 'Mintlify'
+        continue-on-error: true
+        run: npm run check:anchors
+
+      - name: Install browser engines
+        if: matrix.check == 'Playwright'
+        run: npx playwright install --with-deps chromium webkit
+      - name: Check quickstart journeys and accessibility
+        if: matrix.check == 'Playwright'
+        run: npm run test:frontend
+      - name: Save browser report
+        if: ${{ !cancelled() && matrix.check == 'Playwright' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: scripts/frontend/playwright-report/
+          retention-days: 7
+          if-no-files-found: error

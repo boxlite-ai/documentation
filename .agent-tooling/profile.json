@@ -10,6 +10,9 @@
     { "name": "lint", "command": "python3 scripts/lint-docs.py ." },
     { "name": "test", "command": "python3 scripts/test-lint-docs.py" },
     { "name": "llms", "command": "python3 scripts/gen-llms-txt.py --check" },
-    { "name": "structure", "command": "python3 scripts/check-structure.py ." }
+    { "name": "structure", "command": "python3 scripts/check-structure.py ." },
+    { "name": "mintlify", "command": "npm run check" },
+    { "name": "frontend", "command": "npm run test:frontend" },
+    { "name": "lighthouse", "command": "npm run lighthouse" }
   ]
 }

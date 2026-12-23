@@ -32,7 +32,8 @@ Most new joiners start at `read` (`"push": false`). That is normal — take
 ```bash
 git clone https://github.com/boxlite-ai/documentation.git
 cd documentation
-npm i -g mint    # Mintlify CLI (Node 18+)
+npm ci --ignore-scripts    # Use Node.js 24 and the committed lockfile
+npx playwright install chromium webkit
 brew install gh  # GitHub CLI
 ```
 
@@ -70,8 +71,10 @@ checkout. In Claude Code, run `/reload-plugins` or start a new session.
 ②  edit pages
 ③  npm run dev                        local preview, http://localhost:3000
 ④  git commit -am "docs: ..."
-⑤  npm run check                      mint validate && mint broken-links
-⑥  python3 scripts/lint-docs.py .     the same check CI runs
+⑤  npm run check                      build and check internal links
+   npm run test:frontend              test the rendered site
+   npm run lighthouse                 measure the compressed export
+⑥  python3 scripts/lint-docs.py .     lint documentation prose
 ⑦  python3 scripts/gen-llms-txt.py    regenerate if you touched nav OR frontmatter
 ⑧  npm run deploy:preview             push + open PR; Mintlify builds a preview
 ⑨  review the *.mintlify.app link     light/dark, desktop/mobile
@@ -103,18 +106,101 @@ for you — and open a PR. Mintlify still builds a preview.
 
 ## What the robots check
 
-`.github/workflows/docs-lint.yml` runs on every PR **and** on every push to
-`main`. Keep the checks in `.agent-tooling/profile.json` aligned with this workflow.
+[Docs lint](.github/workflows/docs-lint.yml), [Docs frontend](.github/workflows/frontend.yml)
+and [Docs Lighthouse](.github/workflows/lighthouse.yml) run on pull requests and pushes
+to `main`. Keep the blocking commands in `.agent-tooling/profile.json` aligned with these workflows.
 
 | CI step | Local command | What it rejects |
 |---|---|---|
 | No soft promises | `python3 scripts/lint-docs.py .` | `coming soon`, `planned`, `not yet supported` — see the soft-promises section in `AGENTS.md` |
-| Docs lint regression tests | `python3 scripts/test-lint-docs.py` | Linting agent audit notes or allowing unapproved subscription statuses |
+| Docs lint regression tests | `python3 scripts/test-lint-docs.py` | Linting dependency files or audit notes, or allowing unapproved subscription statuses |
 | llms.txt in sync | `python3 scripts/gen-llms-txt.py --check` | An `llms.txt` that no longer matches `docs.json` and page frontmatter |
 | Structure | `python3 scripts/check-structure.py .` | Missing navigation targets, MDX hazards, and empty parameter defaults |
 
-`npm run check` (`mint validate && mint broken-links`) is **not** in CI. Run it
-yourself — a broken link ships happily without it.
+### Frontend checks
+
+To reproduce CI after [setup](#setup-once), run these commands from the repository root.
+On Linux, install system libraries with `npx playwright install --with-deps chromium webkit`.
+
+```bash
+npm run check
+npm run test:frontend
+npm run lighthouse
+```
+
+| Check | What fails the job |
+| --- | --- |
+| Mintlify | A build error, broken internal route, broken snippet link or missing redirect destination |
+| Playwright journeys | A wrong quickstart URL or heading, a missing Node.js install example, an unreadable deployment diagram or horizontal page overflow |
+| Playwright accessibility | Any axe violation of the tested WCAG A and AA rules through WCAG 2.2 on the home page or either quickstart |
+| Lighthouse | Incomplete measurements, a wrong page or device, or a missed [performance or accessibility budget](#lighthouse-budgets) |
+
+The Mintlify job reports heading fragments with `npm run check:anchors` without failing the job.
+Some existing links target missing sections, including [plan limits](cloud/box-costs.mdx).
+CI skips external link checks.
+
+Keep port `3947` free so Playwright can start its own preview at `http://localhost:3947`.
+
+Chromium checks light and dark themes on desktop and at 320 px. WebKit repeats
+both journeys at 320 px in dark mode. The tests verify the active theme, switch
+languages with a mouse or touch, go Back from the local quickstart and reload the Cloud page.
+
+Only Chromium runs axe. Check keyboard focus and screen reader announcements manually.
+
+For example, both home page cards can link to Cloud and pass the route check.
+The Open source test waits up to ten seconds for a native link or a mounted click handler.
+It presses Enter once and expects `/getting-started/quickstart`.
+
+To isolate the failure, run `npm run test:frontend -- journeys.spec.mjs`.
+
+For accessibility failures, open **Docs frontend** → **Playwright** and download
+the **playwright-report** artifact from the run summary within seven days.
+Extract the archive and run `npx playwright show-report` with the directory containing `index.html`.
+Each scan attaches `axe.json` with affected elements and repair guidance.
+
+To review the latest local screenshots and failure traces, run
+`npx playwright show-report scripts/frontend/playwright-report`.
+Contrast and visible-label violations fail the check even when they predate your change.
+
+When updating Mintlify, review the version-specific `overrides` in `package.json`.
+They replace upstream pins for `sharp`, `js-yaml` and `semver` with patched releases.
+Remove each override when its parent ships a patched dependency, then rerun `npm audit` and the frontend checks.
+
+### Lighthouse budgets
+
+Install stable Google Chrome, Bash and `unzip` on macOS or Linux. Keep port `3948` free.
+Lighthouse uses the system Chrome installation so [Ubuntu can sandbox it](https://pptr.dev/troubleshooting#issues-with-apparmor-on-ubuntu).
+
+Lighthouse measures a fresh `mint export` over a local HTTP server with compression.
+This keeps the development server's uncompressed scripts out of the transfer measurement.
+
+To run one device, use `npm run lighthouse -- --project=mobile` or substitute `desktop`.
+
+Each device loads the home page and both quickstarts five times each in fresh browsers.
+Every sample must match the URL, heading and device and contain all six metrics.
+CI evaluates each metric's median separately for each page and device.
+
+| Metric | Local result |
+| --- | --- |
+| Accessibility | Fail below 100 |
+| Largest Contentful Paint | Fail above 4 seconds |
+| Cumulative Layout Shift | Fail above 0.1 |
+| Transferred bytes | Fail above 1,600 KiB |
+| Performance | Warn below 90 |
+| Total Blocking Time | Record for comparison |
+
+When Mintlify reports a successful deployment from `main` to
+[docs.boxlite.ai](https://docs.boxlite.ai), CI measures the live home page three times
+per device. This diagnostic warns at 800 KiB transferred or 100 ms of Total Blocking Time.
+Publishing runs independently.
+
+A later deployment can replace the page before the check runs.
+Use `LIGHTHOUSE_LIVE=true npm run lighthouse` to repeat it against the current site.
+
+Open the **Docs Lighthouse** run and download **lighthouse-mobile** or
+**lighthouse-desktop** within seven days. Each completed measurement produces
+an HTML report and raw JSON, including when a budget fails. Local reports appear in
+`scripts/frontend/lighthouse-reports/`.
 
 ### The trap: the deploy does not wait for CI
 
@@ -129,6 +215,8 @@ So: **a correct site is not evidence of a green repo.** After anything lands on
 
 ```bash
 gh run list --repo boxlite-ai/documentation --workflow docs-lint.yml --limit 3
+gh run list --repo boxlite-ai/documentation --workflow frontend.yml --limit 3
+gh run list --repo boxlite-ai/documentation --workflow lighthouse.yml --limit 3
 ```
 
 ---

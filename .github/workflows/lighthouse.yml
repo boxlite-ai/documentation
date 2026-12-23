@@ -1,0 +1,57 @@
+name: Docs Lighthouse
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-lighthouse-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lighthouse:
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment.creator.login == 'mintlify[bot]' &&
+       github.event.deployment.ref == 'main' &&
+       github.event.deployment_status.state == 'success' &&
+       (github.event.deployment_status.environment_url == 'https://docs.boxlite.ai' ||
+        github.event.deployment_status.environment_url == 'https://docs.boxlite.ai/'))
+    name: ${{ github.event_name == 'deployment_status' && 'Production Lighthouse' || 'Lighthouse' }} (${{ matrix.device }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: ${{ github.event_name == 'deployment_status' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mobile, desktop]
+    env:
+      LIGHTHOUSE_LIVE: ${{ github.event_name == 'deployment_status' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'deployment_status' && 'main' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: google-chrome --version
+      - run: npm run lighthouse -- --project=${{ matrix.device }}
+      - name: Save Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-${{ matrix.device }}
+          path: scripts/frontend/lighthouse-reports/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Flag incomplete production measurements
+        if: failure() && github.event_name == 'deployment_status'
+        run: echo "::warning::Production Lighthouse failed. Check the job log and any partial reports."
