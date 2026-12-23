@@ -222,6 +222,25 @@ the docs subdomain.
 On the [Cloud quickstart](cloud/quickstart.mdx), tab to the diagram's expand
 button at mobile width. Its focus ring should stay visible below the sticky header.
 
+Use Tab and Shift+Tab to check that focus follows the visible controls. On
+desktop, Tab moves from **GitHub** to the theme switch and then **Sign in**.
+On mobile, the same sequence starts at **Search**.
+
+With Chrome installed and `mint dev` running, run the browser tests from a
+second terminal. Set `DOCS_URL` if the preview uses a different port.
+
+```bash
+deps=$(mktemp -d)
+npm install --prefix "$deps" playwright @axe-core/playwright
+NODE_PATH="$deps/node_modules" node --test scripts/tests/accessibility.cjs
+```
+
+[accessibility.js](accessibility.js) updates the keyboard order and accessible
+names on page load and on `mintlify:navigate`. Following a card can replace
+the article without reloading the header. If Mintlify changes its markup,
+check that the search button's accessible name includes the visible shortcut
+and each card's name includes its title and any description.
+
 ## Where things live
 
 | Path | What it is |
@@ -229,6 +248,7 @@ button at mobile width. Its focus ring should stay visible below the sticky head
 | `docs.json` | Navigation, redirects, theme |
 | `AGENTS.md` / `CLAUDE.md` | The content rules |
 | `custom.css` | BoxLite colors, typography, controls and keyboard focus styles |
+| `accessibility.js` | Keyboard order and accessible names for Mintlify controls |
 | `llms.txt` | Generated route index — never hand-edit |
 | `scripts/` | Tooling, excluded from the build by `.mintignore` |
 | `cloud/` | Everything BoxLite Cloud. Keep it that way |

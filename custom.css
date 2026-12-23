@@ -54,6 +54,9 @@ html :focus-visible {
   outline-offset: 2px;
 }
 
+/* Keep Mintlify's icon definitions out of the tab order after the footer. */
+body > svg[aria-hidden="true"]:has(> symbol) { display: none; }
+
 /* The scroll frame clips outlines drawn outside its viewport. */
 [data-component-part="scroll-area-viewport"]:focus-visible,
 #navigation-items :focus-visible {
@@ -92,19 +95,14 @@ html :focus-visible {
 #content-side-layout { top: var(--scroll-mt); height: calc(100dvh - var(--scroll-mt)); }
 
 /* Keep Mintlify's menus and controls. Lay out the links, theme and CTA in one row. */
-#navbar div:has(> nav) {
-  display: flex;
-  gap: var(--bar-gap);
-  reading-flow: flex-visual;
-}
+#navbar div:has(> nav) { display: flex; gap: var(--bar-gap); }
 #navbar nav, #navbar nav ul { display: contents; }
 #navbar .navbar-link, #navbar div:has(> #theme-preference-menu-trigger) { margin: 0; }
 #navbar .navbar-link a, #navbar .nav-tabs-item { font: 600 15px var(--bl-sans); letter-spacing: -.01em; }
 #navbar .navbar-link a { min-height: 44px; }
 #navbar a, #page-context-menu button { color: var(--bl-ink); }
-#navbar a:hover { color: var(--bl-action); }
 #navbar .nav-tabs-item { color: var(--bl-sub); text-shadow: none; }
-#navbar .nav-tabs-item:is(:hover, [aria-current]) { color: var(--bl-action); }
+#navbar a:hover, #navbar .nav-tabs-item:is(:hover, [aria-current]) { color: var(--bl-action); }
 
 #theme-preference-menu-trigger {
   width: 44px;
@@ -162,10 +160,12 @@ html :focus-visible {
     border: 0;
   }
   #navbar #search-bar-entry, #navbar #search-bar-entry-mobile + button { width: 44px; height: 44px; }
-  #navbar #search-bar-entry > span, #navbar #search-bar-entry > div > div,
+  /* Keep the icon-only button named even when the shortcut is hidden. */
+  #navbar #search-bar-entry [data-search-item="trigger-label"] { position: absolute; clip-path: inset(100%); }
+  #navbar #search-bar-entry > span,
   #navbar #search-bar-entry-mobile, #navbar #search-bar-entry-mobile + button::after { display: none; }
   #navbar #search-bar-entry-mobile + button { margin-right: -10px; }
-  #navbar nav li:not(#topbar-cta-button),
+  #navbar nav li:not(#topbar-cta-button, :has(#theme-preference-menu-trigger)),
   nav[aria-label="Mobile menu"] li:has(a[href="https://app.boxlite.ai"]) { display: none; }
 }
 @media (max-width: 760px) { #navbar { --bar-width: 89vw; } }
@@ -212,10 +212,7 @@ html :focus-visible {
   text-shadow: none;
 }
 
-#navigation-items :is(a, button):hover {
-  color: var(--bl-ink);
-  background: var(--bl-raised);
-}
+#navigation-items :is(a, button):hover { color: var(--bl-ink); background: var(--bl-raised); }
 
 #navigation-items :is(button[data-active-nav-item="true"], a[aria-current="page"]) {
   color: var(--bl-action);
@@ -227,25 +224,13 @@ html :focus-visible {
 
 [data-layout-item="toc-title"] { font: 700 14px/24px var(--bl-sans); color: var(--bl-ink); }
 
-#footer a { color: var(--bl-muted); }
+#footer a, #table-of-contents-content a { color: var(--bl-muted); }
 #footer a:hover { color: var(--bl-action); }
-
-#table-of-contents-content a {
-  color: var(--bl-muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-#table-of-contents-content a:is(:hover, [aria-current]) {
-  color: var(--bl-action);
-  font-weight: 700;
-}
+#table-of-contents-content a { font-size: 13px; font-weight: 500; }
+#table-of-contents-content a:is(:hover, [aria-current]) { color: var(--bl-action); font-weight: 700; }
 
 /* Newsreader for editorial headings. Compact UI labels stay in Manrope. */
-#header .eyebrow {
-  color: var(--bl-action);
-  font: 700 14px/1.45 var(--bl-sans);
-}
+#header .eyebrow { color: var(--bl-action); font: 700 14px/1.45 var(--bl-sans); }
 
 #page-title,
 #content h2 {
@@ -257,15 +242,8 @@ html :focus-visible {
   overflow-wrap: anywhere;
 }
 
-#page-title {
-  font-size: clamp(36px, 3.4vw, 46px);
-  line-height: 1.1;
-}
-
-#content h2 {
-  font-size: clamp(26px, 2.3vw, 32px);
-  line-height: 1.18;
-}
+#page-title { font-size: clamp(36px, 3.4vw, 46px); line-height: 1.1; }
+#content h2 { font-size: clamp(26px, 2.3vw, 32px); line-height: 1.18; }
 
 #content :is(h3, h4, [data-component-part="card-title"]) {
   font-family: var(--bl-sans);
@@ -282,11 +260,7 @@ html :focus-visible {
   line-height: 1.65;
 }
 
-#content strong,
-#content th {
-  color: var(--bl-ink);
-  font-weight: 700;
-}
+#content strong, #content th { color: var(--bl-ink); font-weight: 700; }
 
 #content a.link {
   color: var(--bl-link);
@@ -294,17 +268,15 @@ html :focus-visible {
   font-weight: 600;
 }
 
-#content a.link:hover {
-  color: var(--bl-action);
-  border-color: currentColor;
-}
+#content a.link:hover { color: var(--bl-action); border-color: currentColor; }
 
-#content .card {
+#content :is(.card, .code-block, .code-group) {
   border: 1px solid var(--bl-line);
-  background: var(--bl-panel);
   border-radius: 12px;
   box-shadow: none;
 }
+
+#content .card { background: var(--bl-panel); }
 
 #content .card[role="link"]:is(:hover, :focus-visible) {
   border-color: var(--bl-edge) !important;
@@ -327,17 +299,11 @@ html :focus-visible {
   border-radius: 0 8px 8px 0;
 }
 
-#content table :is(th, td) {
-  border-color: var(--bl-line);
-  padding: 9px 12px;
-}
-
-#content table th {
-  background: var(--bl-raised);
-  text-align: left;
-}
-
+#content table :is(th, td) { border-color: var(--bl-line); padding: 9px 12px; }
+#content table th { background: var(--bl-raised); text-align: left; }
 #content table td { color: var(--bl-sub); }
+
+.dark #content .mermaid .edgeLabel p { color: var(--bl-ink); }
 
 :is(pre, code, kbd, samp) { font-family: var(--bl-mono) !important; }
 
@@ -350,12 +316,7 @@ html :focus-visible {
   padding: 0.08em 0.3em;
 }
 
-#content :is(.code-block, .code-group) {
-  border: 1px solid var(--bl-line);
-  background: var(--bl-raised);
-  border-radius: 12px;
-  box-shadow: none;
-}
+#content :is(.code-block, .code-group) { background: var(--bl-raised); }
 
 #content [data-component-part="code-block-root"] {
   background-color: var(--bl-panel) !important;

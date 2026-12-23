@@ -385,14 +385,14 @@ A missing command or an image pull failure raises a standard `RuntimeError` (Pyt
 
 ## Debugging checklist
 
-- [ ] Start `log stream` before running the test
-- [ ] Filter logs by process name (`boxlite-shim`)
-- [ ] Look for `deny(1)` messages
-- [ ] Record the exact operation and target
-- [ ] Add a minimal rule (prefer `literal` over `subpath`)
-- [ ] Document in a comment why the rule is needed
-- [ ] Rebuild and retest
-- [ ] Confirm no new denials appear
+1. Start `log stream` before running the test
+2. Filter logs by process name (`boxlite-shim`)
+3. Look for `deny(1)` messages
+4. Record the exact operation and target
+5. Add a minimal rule (prefer `literal` over `subpath`)
+6. Document in a comment why the rule is needed
+7. Rebuild and retest
+8. Confirm no new denials appear
 
 ---
 
