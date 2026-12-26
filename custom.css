@@ -247,6 +247,46 @@ body > svg[aria-hidden="true"]:has(> symbol) { display: none; }
 
 #footer a, #table-of-contents-content a { color: var(--bl-muted); }
 #footer a:hover { color: var(--bl-action); }
+
+#docs-privacy, #docs-analytics {
+  font: 500 14px/1.5 var(--bl-sans);
+  color: var(--bl-ink);
+}
+
+#docs-analytics {
+  position: fixed;
+  z-index: 40;
+  right: 16px;
+  bottom: 16px;
+  max-width: min(26rem, 100% - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid var(--bl-line);
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--bl-panel);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 12%);
+}
+
+#docs-privacy, #docs-analytics a {
+  color: var(--bl-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#docs-privacy { min-height: 32px; cursor: pointer; }
+#docs-analytics div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#docs-analytics button {
+  cursor: pointer;
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bl-edge);
+  font-weight: 700;
+}
+#docs-analytics button:hover { background: var(--bl-raised); }
+
 #table-of-contents-content a { font-size: 13px; font-weight: 500; }
 #table-of-contents-content a:is(:hover, [aria-current]) { color: var(--bl-action); font-weight: 700; }
 

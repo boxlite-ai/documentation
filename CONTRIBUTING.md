@@ -166,6 +166,81 @@ When updating Mintlify, review the version-specific `overrides` in `package.json
 They replace upstream pins for `sharp`, `js-yaml` and `semver` with patched releases.
 Remove each override when its parent ships a patched dependency, then rerun `npm audit` and the frontend checks.
 
+### Documentation analytics
+
+[analytics.js](analytics.js) records guide visits on `https://docs.boxlite.ai`.
+Use **Your privacy choices** in the footer to allow or reject PostHog analytics.
+Global Privacy Control, blocked storage or missing Web Locks or BroadcastChannel support leave analytics off.
+
+Without a saved choice, the script checks the country once per document
+using the docs host's [Cloudflare diagnostic](https://developers.cloudflare.com/support/troubleshooting/general-troubleshooting/gathering-information-for-troubleshooting-sites/).
+
+Keep only the decision in memory. Never log the response or forward it to
+analytics because it contains the reader's IP.
+
+| Regional default | Automatic banner | Pageview |
+| --- | --- | --- |
+| EEA, UK, Brazil, Turkey, China, South Korea, India or confirmed Quebec | Show | Wait for approval |
+| Other recognized countries outside Canada or a confirmed Canadian subdivision outside Quebec | Hidden | Send unless rejected |
+| Unknown location, bad response or timeout | Hidden | Wait for a manual choice |
+
+Only Canada needs a second request. The [scoped URL](https://boxlite-blog.vercel.app/blog/api/analytics-consent?scope=CA)
+must return a single boolean `canadaRequiresOptIn` based on a confirmed Canadian province or territory.
+Both requests share a three-second timeout.
+
+An unscoped `requireOptIn` answer cannot establish agreement on the country.
+Until the scoped response is available, Canada uses manual choices only.
+
+Review the [regional defaults](https://github.com/boxlite-ai/documentation/issues/92)
+alongside the blog and website when the policy changes.
+
+An approval or rejection lasts up to 180 days in docs-origin local storage.
+Rejection replaces the record without IDs.
+
+Allowed pageviews use a random browser ID. A stored automatic ID grants
+no permission on a new document.
+
+Tabs serialize this replacement and each pageview request
+through the same [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
+A request started before withdrawal can finish afterward.
+
+If storage is full and a rejection cannot be saved, BroadcastChannel
+stops automatic collection in open tabs. The choice cannot survive a
+reload until the browser can save it.
+
+```text
+Reader               Docs tab with the lock          PostHog
+Allow analytics   →  Save approval and IDs        →  Home pageview
+Open Cloud guide  →  Read approval, reuse IDs     →  Guide pageview
+Reject analytics  →  Save rejection and erase IDs
+Open another tab  →  Read rejection and skip capture
+```
+
+Mintlify fires `mintlify:navigate` on article changes. The script uses the
+pathname to deduplicate notifications and sends one `$pageview` for each
+newly displayed path. Reloads count again, while same-page anchors do not.
+
+The payload includes the host, origin plus path,
+pathname, timestamp, browser ID and a [session ID](https://posthog.com/docs/data/sessions).
+The session rotates after 30 minutes without a pageview or 24 hours total.
+
+Keep Mintlify's built-in PostHog integration disabled. A second tracker could
+count the same view twice or bypass consent.
+
+Only use a public project token
+for the [capture API](https://posthog.com/docs/api/capture). Keep credentials,
+referrer headers, search terms and fragments out of requests. Never add a
+personal API key to files served by Mintlify.
+
+Run `npm run test:frontend -- analytics.spec.mjs` to test with local Mintlify
+content at an intercepted production origin. These tests intercept regional
+lookups and capture requests. Hosted previews and localhost should show no analytics panel
+and send no BoxLite PostHog events.
+
+To estimate readership, filter PostHog pageviews by host `docs.boxlite.ai`
+and count unique users across the entire period. Shared devices can combine
+readers, and separate browsers can count one reader more than once.
+
 ### Lighthouse budgets
 
 Install stable Google Chrome, Bash and `unzip` on macOS or Linux. Keep port `3948` free.
