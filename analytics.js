@@ -3,11 +3,13 @@
   if (location.origin !== "https://docs.boxlite.ai" || !navigator.locks || !window.BroadcastChannel) return;
 
   const key = "boxlite.docs.analytics.v1";
+  const withdrawalLock = key + ".withdrawal";
   const day = 86_400_000;
   const lifetime = 180 * day;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const validId = id => typeof id === "string" && uuid.test(id);
   let lastPath;
+  let displayedPath;
   let editing = false;
   let policy;
   let hadRecord = false;
@@ -64,7 +66,7 @@
   function checkPolicy() {
     if (policy !== undefined) return;
     policy = "pending";
-    regionalPolicy().then(result => update({ path: articlePath(), result }));
+    regionalPolicy().then(result => update({ result }));
   }
 
   const choices = document.createElement("section");
@@ -145,10 +147,18 @@
     try {
       localStorage.setItem(key, JSON.stringify(choice));
     } catch (error) {
-      // Free the ID record before retrying a smaller rejection on a full store.
-      localStorage.removeItem(key);
       if (choice.allowed !== false) throw error;
-      localStorage.setItem(key, JSON.stringify(choice));
+      // Free the ID record before retrying a smaller rejection on a full store.
+      try {
+        localStorage.removeItem(key);
+        localStorage.setItem(key, JSON.stringify(choice));
+      } catch (retryError) {
+        // Mark the failed withdrawal before releasing the main lock. Siblings can
+        // see it until this document closes, even before the broadcast arrives.
+        navigator.locks.request(withdrawalLock, { mode: "shared" }, () => new Promise(() => {}));
+        withdrawals.postMessage("reject");
+        throw retryError;
+      }
     }
     hadRecord = true;
   }
@@ -192,21 +202,20 @@
     }).catch(() => console.warn("Docs analytics request failed"));
   }
 
-  function update({ path, decision, result } = {}) {
+  function update({ decision, result } = {}) {
+    // A pending route can change the URL while the previous guide is still visible.
+    // Only Mintlify navigation can confirm a new path. Snapshot it before queuing.
+    const path = displayedPath;
     // Serialize withdrawal and dispatch across tabs. Never hold the lock for the response.
     navigator.locks.request(key, () => {
       // Navigation queued before the response must still see the pending policy.
       if (result !== undefined) policy = result;
+      if (path !== lastPath) lastPath = undefined;
       const now = Date.now();
       if (navigator.globalPrivacyControl) {
         suspended = true;
         if (readChoice(now)?.allowed !== false) localStorage.removeItem(key);
         settings.hidden = choices.hidden = true;
-        return;
-      }
-      // Collect only where the reader can reopen the settings.
-      if (!settings.isConnected) {
-        choices.hidden = true;
         return;
       }
       let choice = decision === false ? null : readChoice(now);
@@ -223,6 +232,11 @@
         editing = false;
       }
 
+      // Navigation can detach the footer after a click. Honor that choice first.
+      if (!settings.isConnected) {
+        choices.hidden = true;
+        return;
+      }
       settings.hidden = false;
       const unanswered = choice?.allowed === undefined && !suspended;
       if (unanswered) checkPolicy();
@@ -230,17 +244,21 @@
       if (!choices.hidden) revealFocus();
       // An automatic ID is reusable only after this document resolves its own default.
       if (suspended || (choice?.allowed !== true && !(unanswered && policy === "automatic"))) {
-        lastPath = undefined;
         return;
       }
       if (path && path !== lastPath) {
-        choice ??= { automatic: true, visitor: crypto.randomUUID(), expires: now + lifetime };
-        sendPageview(path, choice, now);
+        // A blocked store can also leave a previous approval readable by another tab.
+        return navigator.locks.request(withdrawalLock, { ifAvailable: true }, lock => {
+          if (!lock || suspended) {
+            suspended = true;
+            return;
+          }
+          choice ??= { automatic: true, visitor: crypto.randomUUID(), expires: now + lifetime };
+          sendPageview(path, choice, now);
+        });
       }
     }).catch(() => {
       suspended = true;
-      // A first rejection in a full store has no previous key to remove, so no storage event fires.
-      if (decision === false) withdrawals.postMessage("reject");
       choices.hidden = settings.hidden = true;
       console.warn("Docs analytics preferences unavailable");
     });
@@ -254,12 +272,13 @@
 
   function visit() {
     if (!settings.isConnected) document.querySelector("#footer > div")?.append(settings);
-    update({ path: articlePath() });
+    displayedPath = articlePath();
+    update();
   }
 
   choices.addEventListener("click", event => {
     if (event.target instanceof HTMLButtonElement) {
-      update({ path: articlePath(), decision: event.target.value === "allow" });
+      update({ decision: event.target.value === "allow" });
     }
   });
   window.addEventListener("storage", event => {
@@ -271,7 +290,6 @@
     suspended = true;
     editing = false;
     choices.hidden = true;
-    lastPath = undefined;
   };
   window.addEventListener("mintlify:navigate", visit);
   visit();

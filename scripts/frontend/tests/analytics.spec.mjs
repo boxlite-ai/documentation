@@ -125,6 +125,158 @@ test("fast navigation retains distinct paths and ignores fragment or query chang
     .toEqual(["/", "/cloud/quickstart", "/"]);
 });
 
+test("another tab approves the visible guide once", async ({ context, baseURL, page }) => {
+  const requests = await intercept(context, baseURL);
+  await page.goto(origin);
+  await expect(button(page, "Allow analytics")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(origin + "/cloud/quickstart");
+  await allow(other);
+  await expect(button(page, "Allow analytics")).toBeHidden();
+  await settle(page);
+  await expect.poll(() => requests.map(r => r.postDataJSON().properties.$pathname).sort())
+    .toEqual(["/", "/cloud/quickstart"]);
+  await settings(other).click();
+  await button(other, "Reject analytics").click();
+  await settle(other);
+  await settings(other).click();
+  await allow(other);
+  await settle(other);
+  await navigate(page, ["/", "/getting-started/quickstart"]);
+  await expect.poll(() => requests.map(r => r.postDataJSON().properties.$pathname).sort())
+    .toEqual(["/", "/cloud/quickstart", "/getting-started/quickstart"]);
+});
+
+test("blocked storage cannot leave an old approval active in a sibling", async ({
+  context, baseURL, page,
+}) => {
+  const requests = await intercept(context, baseURL);
+  await page.goto(origin);
+  await allow(page);
+  const other = await context.newPage();
+  await other.goto(origin + "/cloud/quickstart");
+  await expect.poll(() => requests.length).toBe(2);
+  await settings(page).click();
+  await page.evaluate(() => {
+    Object.defineProperty(window, "localStorage", {
+      get: () => { throw new DOMException("Blocked", "SecurityError"); },
+    });
+    const post = BroadcastChannel.prototype.postMessage;
+    BroadcastChannel.prototype.postMessage = function (value) {
+      window.deliverWithdrawal = () => post.call(this, value);
+    };
+  });
+  await button(page, "Reject analytics").click();
+  await settle(page);
+  expect((await read(other)).allowed).toBe(true);
+  const before = await read(other);
+  await navigate(other, ["/getting-started/quickstart"]);
+  await settle(other);
+  expect(await read(other)).toEqual(before);
+  expect(requests).toHaveLength(2);
+  await page.evaluate(() => window.deliverWithdrawal());
+  await navigate(other, ["/"]);
+  await settle(other);
+  expect(requests).toHaveLength(2);
+});
+
+test("returning from a non-article counts a new guide visit", async ({ context, baseURL, page }) => {
+  const requests = await intercept(context, baseURL);
+  await page.goto(origin);
+  await allow(page);
+  await expect.poll(() => requests.length).toBe(1);
+  await page.evaluate(() => {
+    history.pushState(history.state, "", "/missing-doc");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  });
+  await expect(page).toHaveTitle(/Page Not Found/i);
+  await expect(page.locator("#docs-privacy")).toHaveCount(0);
+  await page.goBack();
+  await expect(settings(page)).toBeAttached();
+  await settle(page);
+  await expect.poll(() => requests.map(r => r.postDataJSON().properties.$pathname)).toEqual(["/", "/"]);
+});
+
+test("a queued rejection survives losing the footer on a missing page", async ({ context, baseURL, page }) => {
+  const requests = await intercept(context, baseURL);
+  await page.goto(origin);
+  await allow(page);
+  await expect.poll(() => requests.length).toBe(1);
+  const other = await context.newPage();
+  await other.goto(origin + "/cloud/quickstart");
+  await expect.poll(() => requests.length).toBe(2);
+  await settings(page).click();
+  await other.evaluate(key => new Promise(acquired => {
+    navigator.locks.request(key, () => new Promise(release => {
+      window.releaseLock = release;
+      acquired();
+    }));
+  }), key);
+  await button(page, "Reject analytics").click();
+  await page.evaluate(() => {
+    history.pushState(history.state, "", "/missing-doc");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  });
+  await expect(page.locator("#docs-privacy")).toHaveCount(0);
+  await other.evaluate(() => window.releaseLock());
+  await settle(page);
+  expect((await read(other)).allowed).toBe(false);
+  await page.goBack();
+  await expect(settings(page)).toBeAttached();
+  await navigate(other, ["/getting-started/quickstart"]);
+  await settle(other);
+  expect(requests).toHaveLength(2);
+});
+
+test("a storage update never publishes an unconfirmed route", async ({ context, baseURL, page }) => {
+  const requests = await intercept(context, baseURL);
+  await page.goto(origin);
+  await allow(page);
+  await expect.poll(() => requests.length).toBe(1);
+  const other = await context.newPage();
+  await other.goto(origin + "/cloud/quickstart");
+  await expect.poll(() => requests.length).toBe(2);
+  const pending = Promise.withResolvers();
+  await page.route(origin + "/missing-doc*", r => pending.resolve(r));
+  await page.evaluate(key => {
+    window.changed = new Promise(resolve => window.addEventListener("storage", event => {
+      if (event.key === key) resolve(true);
+    }));
+    history.pushState(history.state, "", "/missing-doc");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }, key);
+  const route = await pending.promise;
+  await navigate(other, ["/getting-started/quickstart"]);
+  await page.evaluate(() => window.changed);
+  await settle(page);
+  await route.fallback();
+  await expect(page).toHaveTitle(/Page Not Found/i);
+  await settle(page);
+  expect(requests.map(r => r.postDataJSON().properties.$pathname)).toEqual([
+    "/", "/cloud/quickstart", "/getting-started/quickstart",
+  ]);
+});
+
+test("a failed approval preserves a saved rejection", async ({ context, baseURL, page }) => {
+  const policy = { country: "DE" };
+  const requests = await intercept(context, baseURL, policy);
+  await page.goto(origin);
+  await button(page, "Reject analytics").click();
+  await settle(page);
+  const rejected = await read(page);
+  await settings(page).click();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  });
+  await allow(page);
+  await settle(page);
+  policy.country = "US";
+  await page.reload();
+  await settle(page);
+  expect(await read(page)).toEqual(rejected);
+  expect(requests).toHaveLength(0);
+});
+
 test("unknown consent, a blocked store, Global Privacy Control and previews stay quiet", async ({
   context, baseURL, page,
 }) => {
@@ -574,6 +726,11 @@ test("a first rejection with no storage space reaches a tab waiting for a region
   await other.goto(origin + "/cloud/quickstart");
   const late = await pending.promise;
   await page.evaluate(() => {
+    // Recover storage and finish the other tab's lookup before the notification arrives.
+    const post = BroadcastChannel.prototype.postMessage;
+    BroadcastChannel.prototype.postMessage = function (value) {
+      window.deliverWithdrawal = () => post.call(this, value);
+    };
     for (let n = 2 ** 22; n; n >>= 1) {
       try {
         localStorage.setItem("fill-" + n, "x".repeat(n));
@@ -588,6 +745,8 @@ test("a first rejection with no storage space reaches a tab waiting for a region
   await page.evaluate(() => localStorage.removeItem("fill-4194304"));
   await late.fulfill({ contentType: "text/plain", body: "loc=US" });
   await afterLookup(other, trace);
+  expect(await read(other)).toBeNull();
+  await page.evaluate(() => window.deliverWithdrawal());
   await navigate(other, ["/"]);
   await settle(other);
   expect(await read(other)).toBeNull();
