@@ -204,9 +204,16 @@ Tabs serialize this replacement and each pageview request
 through the same [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
 A request started before withdrawal can finish afterward.
 
-If storage is full and a rejection cannot be saved, BroadcastChannel
-stops automatic collection in open tabs. The choice cannot survive a
-reload until the browser can save it.
+If storage is full, a failed approval leaves the previous rejection intact.
+
+If saving a rejection fails, the script tries to remove the old record
+and save the rejection again. If removal or the retry fails, the script
+requests a separate Web Lock and broadcasts the withdrawal to open tabs.
+
+That lock blocks pageviews for the lifetime of the rejecting document.
+Reloading, leaving the document or closing the tab can release the lock.
+If the browser prevented both saving and removal, even a reload in the same
+tab can restore the previous approval and resume collection.
 
 ```text
 Reader               Docs tab with the lock          PostHog
@@ -214,11 +221,25 @@ Allow analytics   →  Save approval and IDs        →  Home pageview
 Open Cloud guide  →  Read approval, reuse IDs     →  Guide pageview
 Reject analytics  →  Save rejection and erase IDs
 Open another tab  →  Read rejection and skip capture
+
+Storage blocked      Rejecting tab                 Other tab
+Reject analytics  →  Save and removal fail
+                     Hold withdrawal lock       →  Skip dispatch even with old approval
+                     Broadcast rejection        →  Suspend on receipt
+Reload document   →  Release lock               →  Reloaded page reads stored choice
 ```
 
 Mintlify fires `mintlify:navigate` on article changes. The script uses the
 pathname to deduplicate notifications and sends one `$pageview` for each
-newly displayed path. Reloads count again, while same-page anchors do not.
+newly displayed path.
+
+Only a navigation notification confirms a path change. Storage events
+and delayed regional answers use the last confirmed guide while the next
+route loads. A queued rejection still applies if navigation removes the footer.
+
+Reloading or returning from a missing page counts again. Same-page anchors
+do not. Approving analytics in another tab counts the guide on display
+if the tab has not sent that pageview.
 
 The payload includes the host, origin plus path,
 pathname, timestamp, browser ID and a [session ID](https://posthog.com/docs/data/sessions).
