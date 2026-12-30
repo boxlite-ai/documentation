@@ -531,10 +531,6 @@
     {
       "source": "/cloud/agent-in-box/http-entrypoint",
       "destination": "/cloud/agent-in-box/hermes#optional-wake-on-a-request"
-    },
-    {
-      "source": "/cloud/ci",
-      "destination": "/cloud/ci/index"
     }
   ]
 }
