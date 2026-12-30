@@ -17,7 +17,7 @@
 - [Environment and startup](/manage-sandbox/environment.md): Shape the Linux environment inside a box — variables, run user, working directory — and control what it starts: the entrypoint, the command,…
 - [Compute resources](/manage-sandbox/compute-resources.md): Allocate CPU (cpus), memory (memory_mib), and disk (disk_size_gb) so a workload is neither starved nor wasteful.
 - [Volumes and mounts](/manage-sandbox/volumes.md): Mount a host directory into the sandbox so both sides read and write the same files.
-- [Network access](/manage-sandbox/network-access.md): Control the sandbox's network boundary: expose a service to the host with port forwarding, restrict outbound traffic with an egress allowlis…
+- [Network access](/manage-sandbox/network-access.md): Forward ports, allow or deny outbound connections by hostname, IP range and port, and suspend networking on a running box.
 - [Snapshots and clones](/manage-sandbox/snapshots.md): Save a sandbox's disk state, create a fully independent copy, or pack an entire sandbox into a portable archive.
 - [Use secrets in a local box](/manage-sandbox/secrets-and-security.md): Make an LLM call from a local box using Python, TypeScript, or CLI without putting the model key inside the box.
 
@@ -137,7 +137,7 @@
 - [Serve HTTP from a box and get a public URL](/cloud/serve-http.md): Start an HTTP server inside a Cloud box, open a tunnel to its port, and use the public URL the tunnel gives you.
 - [Forward a box port to a local port](/cloud/port-forwarding.md): Publish a port inside a Cloud box on an address on your own machine, so any TCP client can reach it without knowing about BoxLite.
 - [Read and write raw bytes over a tunnel](/cloud/raw-streams.md): Drive a tunnel as a bidirectional byte stream when you are speaking a protocol of your own rather than HTTP.
-- [Control inbound and outbound access to a box](/cloud/network-policy.md): Decide who may reach a Cloud box — keep it private, share one port through a signed link, or make it public — and set what the box itself is…
+- [Control inbound and outbound access to a box](/cloud/network-policy.md): Control who can reach a Cloud box and which destinations it can contact. Update network rules on a running box and verify them with a fresh…
 
 ### Secrets
 - [Use API keys without putting them in your box](/cloud/secrets.md): Make an LLM call from a Cloud box using Python, TypeScript, or CLI without putting the model key inside the box.

@@ -1,21 +1,21 @@
 ---
 title: "Control inbound and outbound access to a box"
 sidebarTitle: "Network policy"
-description: "Decide who may reach a Cloud box — keep it private, share one port through a signed link, or make it public — and set what the box itself is allowed to reach on the way out."
+description: "Control who can reach a Cloud box and which destinations it can contact. Update network rules on a running box and verify them with a fresh connection."
 ---
 
-Two questions decide a box's network posture: who is allowed to reach it, and what it is allowed to reach. The inbound half is the public flag and preview URLs; the outbound half is `NetworkSpec`. Dialing a box port from your own code is a different job, and [Network](/cloud/network) covers it.
+[Inbound access](#inbound-who-can-reach-a-box) controls who can reach your services.
+[Outbound rules](#outbound-what-the-box-can-reach) control where your box can connect.
+You can change either direction independently while the box runs.
 
-
-<Note>
-The routes on this page live under `/api/box/...` — the **platform API**, which is a separate surface from the SDK REST API at `/v1/boxes/...` used everywhere else in these docs. The singular `box` and the missing version segment are intentional, not typos.
-</Note>
+To connect your own code to a port inside the box, see [Network](/cloud/network).
 
 ## Prerequisites
 
-- An API key exported as `BOXLITE_API_KEY`, and the base URL as `BOXLITE_REST_URL`. See [API keys](/cloud/api-keys).
-- A running box with a service listening on a TCP port, bound to `0.0.0.0`.
-- Write access to boxes in your organization, for the public flag.
+- Set `BOXLITE_API_KEY` and `BOXLITE_REST_URL` as described in [API keys](/cloud/api-keys). Changing a policy requires write access to boxes.
+- For the inbound examples, run a service bound to `0.0.0.0` inside the box. The outbound example needs no listening service.
+
+The SDK uses `/v1/boxes/...` for network settings. The preview URL examples use the platform API under `/api/box/...`.
 
 ## Inbound: who can reach a box
 
@@ -23,12 +23,7 @@ A box is private or public, and any single port on it can be shared through a pr
 
 ### A new box is private
 
-Inbound access is **disabled unless you ask for it**. Create a box without saying
-anything about inbound and nothing outside it can reach its services — which is the
-posture you want for almost every box, and the reason you rarely need the public flag
-at all.
-
-Ask for the other posture at creation time with `inbound`:
+Cloud boxes start private. To make a service public at creation, enable `inbound` explicitly.
 
 <CodeGroup>
 ```python Python
@@ -41,87 +36,23 @@ opts = BoxOptions(
 ```
 
 ```bash CLI
-boxlite create --image python --inbound enabled
+boxlite create --inbound enabled python
 ```
 </CodeGroup>
 
-`mode` takes `"enabled"` or `"disabled"`, and `"disabled"` is what you get by omission.
-Writing it out explicitly sends the same request as leaving it off — it documents the
-intent for the next reader, nothing more.
+Setting `NetworkSpec(mode="enabled")` controls outbound access only. It leaves the box private.
+Inbound accepts a mode only. To share one port temporarily, use a [signed URL](#share-a-port-temporarily-with-a-signed-url).
 
-| What you create the box with | How Cloud records it |
+### Where to manage access
+
+| Goal | Where to do it |
 |---|---|
-| no `network` field | private |
-| `NetworkSpec()` | private |
-| `inbound=InboundNetworkSpec(mode="disabled")` | private |
-| `inbound=InboundNetworkSpec(mode="enabled")` | **public** |
-| `NetworkSpec(mode="enabled")` — the flat form | private |
-
-<Note>
-The SDK does not read this back: `BoxInfo.network` is `None` on Cloud, so you cannot
-check a box's inbound posture from `await box.info()`. Read it from the box's row in
-the console instead.
-</Note>
-
-<Warning>
-**This default changed in 0.10.5, and the old spelling for "public" no longer means
-that.** `NetworkSpec` used to take a flat `mode` and `allow_net`; those now configure
-**outbound only**. Code that said:
-
-```python
-network=NetworkSpec(mode="enabled")       # outbound — never makes the box public
-```
-
-produced a public box before 0.10.5 and produces a **private** one now, so a tunnel
-against it fails:
-
-```
-Box ${boxId} is not public; set public: true before opening a tunnel
-```
-
-Add the inbound half:
-
-```python
-from boxlite import InboundNetworkSpec, NetworkSpec, OutboundNetworkSpec
-
-network=NetworkSpec(
-    inbound=InboundNetworkSpec(mode="enabled"),
-    outbound=OutboundNetworkSpec(mode="enabled"),
-)
-```
-</Warning>
-
-`InboundNetworkSpec` carries an `allow_net` field for symmetry with the outbound side,
-but no layer enforces an inbound allowlist, so a non-empty value is refused before the
-request leaves your process:
-
-```
-InvalidArgumentError: invalid argument: inbound.allow_net is not supported yet; remove it (inbound access is controlled by mode only)
-```
-
-Inbound is governed by `mode` alone. To let one audience in rather than everyone, keep
-the box private and share a [signed URL](#share-a-port-temporarily-with-a-signed-url).
-
-You are not locked in: the public flag below flips an existing box either way, without
-recreating it or losing its filesystem.
-
-### Where to do each of these
-
-Most of this section is shown as HTTP because that is the only surface some of it
-has. Two of the four operations are also in the console, and those are the ones you
-will reach for by hand:
-
-| Operation | Console | SDK / CLI | HTTP |
-|---|---|---|---|
-| Set inbound when you create a box | — | **Yes** — `inbound`, or `--inbound` | Yes |
-| Change inbound on an existing box | **Yes** — the box's **network** panel | No | Yes |
-| Get a preview URL for a port | **Yes** — **get url** on the same panel | No | Yes |
-| Issue an expiring signed URL | No | No | **Only here** |
-| Revoke a signed URL | No | No | **Only here** |
-
-The SDK's network handle exposes `tunnel(port)` and nothing else, and `boxlite
-network` has only `tunnel`, so neither can change inbound or mint a preview URL.
-Reach for HTTP when you are automating; reach for the console when you are not.
+| Check the saved inbound mode | **Box details → Network** or `(await box.info()).network.inbound.mode` in Python |
+| Change inbound access | Console, SDK, CLI or REST |
+| Read saved outbound rules | **Box details → Network**, SDK, CLI or REST |
+| [Change outbound rules](#outbound-what-the-box-can-reach) | SDK, CLI or REST |
+| Get a preview URL | [Network panel or HTTP](#get-a-preview-url-for-a-port) |
+| Issue or revoke a signed URL | [HTTP](#share-a-port-temporarily-with-a-signed-url) |
 
 ### A preview URL and an SDK tunnel are different tools
 
@@ -144,46 +75,40 @@ The panel states the current posture in the terms that matter:
 | `inbound · disabled · your organization` | A preview URL sends an unknown visitor through sign-in, and serves only members of your organization |
 | `inbound · enabled · anyone` | A preview URL serves anyone who holds it, with no sign-in |
 
-Turning it on asks you to confirm — *"Open this box's preview URLs to anyone?"* —
-because that is exactly what it does. **`outbound` on the same panel is read-only:**
-nothing changes a box's egress after it is created.
+The console asks for confirmation before making a box public. It displays saved outbound rules as read-only.
 </Tab>
-<Tab title="HTTP">
-```http
-POST /api/box/{boxIdOrName}/public/{isPublic}
+<Tab title="Python">
+With a Cloud box handle, set the inbound mode to `"enabled"` for public access or `"disabled"` for private access.
+
+```python
+from boxlite import InboundNetworkSpec
+
+await box.network.update_inbound(InboundNetworkSpec(mode="enabled"))
+```
+</Tab>
+<Tab title="CLI">
+```bash
+boxlite network inbound review-app-142 enabled
 ```
 
-Both values travel in the path. There is no request body, and a `200` returns the box.
+Use `disabled` to make the box private again.
+</Tab>
+<Tab title="REST">
+Set `BOX_ID` to the ID of the box you want to share. Send `{"mode":"disabled"}` to make it private again.
 
-| Path parameter | Type | Required | Description |
-|---|---|---|---|
-| `boxIdOrName` | string | Required | The box id, or the name you gave the box when you created it |
-| `isPublic` | boolean | Required | `true` opens the box to unauthenticated access, `false` returns it to private |
-
-The call needs write access to boxes in your organization, and it is recorded in your organization's audit trail.
+```bash
+curl -fsS -X PUT "$BOXLITE_REST_URL/v1/boxes/$BOX_ID/network/inbound" \
+  -H "Authorization: Bearer $BOXLITE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"enabled"}'
+```
 </Tab>
 </Tabs>
 
-```bash
-# Make a box public. Read the key from the environment -- never inline it.
-BOXLITE_REST_URL="${BOXLITE_REST_URL:-https://api.boxlite.ai}"
-
-curl -fsS -X POST \
-  "${BOXLITE_REST_URL}/box/review-app-142/public/true" \
-  -H "Authorization: Bearer ${BOXLITE_API_KEY}"
-```
-
-Be clear-eyed about what you just did. **A public box drops the credential requirement in front of it: anyone who has a URL to it can reach the service, from anywhere, with no API key and no token, and that holds until you set the flag back to `false`.** A URL is a string — it travels in chat messages, tickets, browser history, referrer headers, and screenshots. Anything the service in that box can read or write is now guarded by the secrecy of a link, so treat the box's files, its environment variables, and its network credentials as exposed for as long as the flag is on. Set it back to private the moment you no longer need it:
-
-```bash
-BOXLITE_REST_URL="${BOXLITE_REST_URL:-https://api.boxlite.ai}"
-
-curl -fsS -X POST \
-  "${BOXLITE_REST_URL}/box/review-app-142/public/false" \
-  -H "Authorization: Bearer ${BOXLITE_API_KEY}"
-```
-
-If what you actually want is to let one person see one port for a short while, do not touch this flag at all — use a signed preview URL instead.
+<Warning>
+Anyone with a public preview URL can access the service without credentials.
+Changes apply to new connections after the proxy refreshes its cache. Existing connections stay open.
+</Warning>
 
 ### Get a preview URL for a port
 
@@ -325,91 +250,157 @@ The order matters: start private, escalate to a signed URL when a human needs to
 
 ## Outbound: what the box can reach
 
-Outbound is a per-box setting you make at creation, not a toggle you flip afterwards. Pass a `NetworkSpec` as the `network` field of `BoxOptions`, and the SDK sends that specification — the mode and the allowlist — to Cloud as part of the create call.
+Set `network.outbound` at creation or replace it on a running box with a network interface.
+For example, you can allow a domain and block one subdomain, or allow a subnet and block one port on a single IP.
+See [destination rules](/manage-sandbox/network-access#destination-rules) for hostnames, ports, address ranges and how denials take precedence.
 
-There are exactly two modes, `enabled` and `disabled`, plus the `allow_net` allowlist that narrows egress to named hosts. The `NetworkSpec` parameter table, the useful mode and allowlist combinations, and the verification recipe live on [Network access](/manage-sandbox/network-access), which owns them.
+### Verify a policy change from inside the box
 
-One property of the allowlist decides whether you can debug it. **A host outside the allowlist is a DNS sinkhole, not a connection error: it resolves to `0.0.0.0`.** Your code therefore reports a failed connection to `0.0.0.0` rather than a refusal or a policy message, and a `nslookup` of a blocked host can still exit `0` because the lookup itself succeeded. Read the resolved address, never the exit code, when you want to know what a box's DNS returned for a host.
+This Python example creates a temporary Cloud box and opens three separate HTTPS connections to `example.com`.
+Expect success, then a blocked connection, then success again. The box keeps the same ID throughout.
 
-```python
-# cloud_egress_allowlist.py — create a Cloud box with an outbound allowlist
-# Run: python cloud_egress_allowlist.py
+```python cloud_network.py
 import asyncio
-import os
-import time
 
-from boxlite import (
-    ApiKeyCredential,
-    Boxlite,
-    BoxliteRestOptions,
-    BoxOptions,
-    NetworkSpec,
-    OutboundNetworkSpec,
-)
-
-IMAGE = "ghcr.io/boxlite-ai/boxlite-agent-base:v0.1.0"
-
-# The hosts this box is meant to talk to. Everything else is left off the list.
-ALLOWED_HOSTS = ["pypi.org", "files.pythonhosted.org"]
+import boxlite
 
 
-async def resolve(box, host: str) -> str:
-    """Run nslookup inside the box and return its stdout."""
-    execution = await box.exec("nslookup", args=[host])
-    output = ""
-    async for line in execution.stdout():
-        output += line
-    await execution.wait()  # exit code says nothing about a sinkhole
-    return output
+async def probe(box):
+    command = """
+import http.client
+
+connection = http.client.HTTPSConnection("example.com", timeout=5)
+try:
+    connection.connect()
+except OSError:
+    raise SystemExit(2)
+finally:
+    connection.close()
+"""
+    execution = await box.exec("python", args=["-c", command])
+    result = await execution.wait()
+    if result.exit_code not in (0, 2):
+        raise RuntimeError(f"Probe failed with exit code {result.exit_code}")
+    return result.exit_code == 0
 
 
-async def main() -> None:
-    # export BOXLITE_API_KEY=<YOUR_API_KEY> before running
-    rt = Boxlite.rest(BoxliteRestOptions(
-        url=os.environ.get("BOXLITE_REST_URL", "https://api.boxlite.ai"),
-        credential=ApiKeyCredential(os.environ["BOXLITE_API_KEY"]),
-    ))
+async def main():
+    runtime = boxlite.Boxlite.rest(boxlite.BoxliteRestOptions.from_env())
+    allow = ["example.com:443"]
 
-    box_id = None
+    def policy(deny):
+        return boxlite.OutboundNetworkSpec(mode="enabled", allow_net=allow, deny_net=deny)
+
     try:
-        box = await rt.create(
-            BoxOptions(
-                image=IMAGE,
-                network=NetworkSpec(outbound=OutboundNetworkSpec(mode="enabled", allow_net=ALLOWED_HOSTS)),
-            ),
-            name=f"egress-allowlist-{int(time.time())}",
-        )
-        box_id = box.id
-        await box.start()
+        box = await runtime.create(boxlite.BoxOptions(
+            image="python:alpine",
+            cmd=["sleep", "300"],
+            network=boxlite.NetworkSpec(outbound=policy([])),
+        ))
+        try:
+            await box.start()
+            if not await probe(box):
+                raise RuntimeError("Check DNS and HTTPS connectivity before testing the denial")
 
-        # Read the resolved address for a listed host and an unlisted one.
-        for host in ("pypi.org", "example.com"):
-            print(f"--- nslookup {host} ---")
-            print(await resolve(box, host))
-    except Exception as exc:
-        print(f"allowlist demo failed: {type(exc).__name__}: {exc}")
+            await box.network.update_outbound(policy(["example.com:443"]))
+            if await probe(box):
+                raise RuntimeError("The denied connection succeeded")
+
+            await box.network.update_outbound(policy([]))
+            if not await probe(box):
+                raise RuntimeError("HTTPS failed after clearing the denial")
+            print("HTTPS allowed, blocked, then allowed again")
+        finally:
+            await runtime.remove(box.id, force=True)
     finally:
-        # Teardown on the runtime, in finally, so a failure above leaves nothing running.
-        if box_id:
-            try:
-                await rt.remove(box_id, force=True)
-            except Exception as exc:
-                print(f"remove failed: {exc}")
+        runtime.close()
 
 
-if __name__ == "__main__":
-    asyncio.run(main())
+asyncio.run(main())
 ```
 
-`mode="disabled"` is the other end of the range. The mode means a box with no network interface at all: DNS and every outbound connection fail, while commands and file operations work as normal. That is the mode to ask for when a box's only job is to run code you do not trust with a network. [Network access](/manage-sandbox/network-access) documents both modes in full.
+Run `python cloud_network.py` with the [Cloud credentials](#prerequisites) set.
+Each probe starts a new process so it cannot reuse an open connection.
 
-One more thing to know about a box you did not configure yourself. A box created without a `network` field inherits your organization's default, and that default can be limited egress rather than open egress — so a box that resolves fewer hosts than you expect may be following the organization default rather than misbehaving. That default is set at the platform level; it is not a field of `BoxOptions` and not part of the boxes API.
+### Replace rules on a running box
+
+<Warning>
+Each update replaces the entire outbound policy. Repeat every grant and denial you want to keep.
+
+Omitting `allow_net` clears the allowlist. If the box has denials, include them or explicitly clear them with `deny_net: []`.
+</Warning>
+
+The first update allows HTTPS to subdomains of `example.com` except `private.example.com`.
+The second removes the exception and keeps the same allowlist.
+While the hostname denial applies, UDP on that port is blocked too, including QUIC.
+
+Use an existing Cloud box handle inside an async function for the SDK examples.
+For CLI and REST, set `BOX_ID` to the box ID. The REST example uses `jq` to display the saved policy.
+
+<CodeGroup>
+```python Python
+from boxlite import OutboundNetworkSpec
+
+allow = ["*.example.com:443"]
+await box.network.update_outbound(OutboundNetworkSpec(
+    mode="enabled", allow_net=allow, deny_net=["private.example.com:443"]
+))
+await box.network.update_outbound(OutboundNetworkSpec(
+    mode="enabled", allow_net=allow, deny_net=[]
+))
+print((await box.info()).network.outbound)
+```
+
+```javascript Node.js
+const rules = { mode: "enabled", allowNet: ["*.example.com:443"] }
+await box.network.updateOutbound({ ...rules, denyNet: ["private.example.com:443"] })
+await box.network.updateOutbound({ ...rules, denyNet: [] })
+console.log((await box.info()).network?.outbound)
+```
+
+```bash CLI
+boxlite network outbound "$BOX_ID" enabled \
+  --allow-net '*.example.com:443' --deny-net 'private.example.com:443'
+boxlite network outbound "$BOX_ID" enabled \
+  --allow-net '*.example.com:443' --clear-deny-net
+boxlite inspect "$BOX_ID"
+```
+
+```bash REST
+url="$BOXLITE_REST_URL/v1/boxes/$BOX_ID"
+curl -fsS -X PUT "$url/network/outbound" \
+  -H "Authorization: Bearer $BOXLITE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"enabled","allow_net":["*.example.com:443"],"deny_net":["private.example.com:443"]}'
+curl -fsS -X PUT "$url/network/outbound" \
+  -H "Authorization: Bearer $BOXLITE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"enabled","allow_net":["*.example.com:443"],"deny_net":[]}'
+curl -fsS "$url" -H "Authorization: Bearer $BOXLITE_API_KEY" | jq '.network.outbound'
+```
+</CodeGroup>
+
+On the CLI, repeat `--allow-net` and `--deny-net` for each rule. You can also use these flags with `boxlite create` and `boxlite run`.
+
+On `POST /v1/boxes`, nest the same outbound object under `network.outbound`.
+On `PUT /v1/boxes/{box_id}/network/outbound`, send the object directly.
+
+### Check the saved policy
+
+Open **Box details → Network** or use `GET /v1/boxes/{box_id}` to inspect `network.outbound`.
+Successful updates persist across normal stops and starts. Cloud details can briefly show a cached value.
+
+After a timeout, the saved rules and live traffic can differ.
+Check both before retrying the complete policy. An earlier request can still arrive late.
+
+Native IPv6 rules require a dual-stack box with IPv6 connectivity.
+If you add a native IPv6 rule to an IPv4-only box, the update fails and the previous policy stays in place.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Fetching a preview URL returns unauthorized | The box is private, and the request carried no credential that the preview proxy accepts | Choose deliberately: issue a signed preview URL for the port, or set the box public with `POST /api/box/{boxIdOrName}/public/true` and accept that anyone with a URL can reach it |
+| Fetching a preview URL returns unauthorized | The box is private, and the request carried no credential that the preview proxy accepts | Issue a signed preview URL for the port or [make the box public](#make-a-box-public-or-private) if anyone with the URL should have access |
 | A signed URL that worked a minute ago now fails | Its lifetime elapsed — the default is 60 seconds when you omit `expiresInSeconds` — or the token was revoked through the expire route | Request a new signed URL, passing an `expiresInSeconds` that matches how long a person actually needs |
 | A signed URL fails immediately after you issue it | The token was already revoked, or the URL was truncated in transit through a chat client or ticket field | Issue a fresh signed URL and paste the whole `url` value, including its token |
 | The preview URL loads but nothing answers, or the connection is refused | The service inside the box is bound to `127.0.0.1`, so traffic arriving on the box's network interface cannot reach it | Bind `0.0.0.0` — `python3 -m http.server 8080 --bind 0.0.0.0`, Flask `app.run(host="0.0.0.0")`, uvicorn `--host 0.0.0.0`. Background: [Network](/cloud/network) |
@@ -417,12 +408,12 @@ One more thing to know about a box you did not configure yourself. A box created
 | `502 {"message":"box unreachable","code":"BAD_GATEWAY"}` right after a box wakes | The box is running again, but the service inside it is not. A process you started with `exec` does not come back by itself — only the box's main command does | Start your service as the box's **main command** rather than with `exec`, so waking the box is enough to serve it. See [The main command](/manage-sandbox/lifecycle#the-main-command) |
 | `404 {"message":"not found: tunnel not found"}` from a preview URL | No tunnel is open on that port. Being handed a URL does not open one | Open a tunnel for the port — see [Get a preview URL for a port](#get-a-preview-url-for-a-port) |
 | The preview URL answers for one port and 404s for another | A preview URL addresses a single port. The second port needs its own | Fetch `GET /api/box/{boxIdOrName}/ports/{port}/preview-url` again with the other port number |
-| An outbound request in the box connects to `0.0.0.0` and fails there | The host is not on the box's `allow_net` list, and a blocked host is sinkholed rather than refused | Add the host to `allow_net` when the box legitimately needs it. Verify by reading the resolved address, not the exit code — see [Network access](/manage-sandbox/network-access) |
-| `nslookup` of a blocked host exits `0`, so a script treats it as reachable | The lookup succeeded; it just answered `0.0.0.0` | Test the resolved address in your script, for example by checking whether the output contains `0.0.0.0` |
-| Opening a tunnel fails with `Box ${boxId} is not public; set public: true before opening a tunnel`, on code that used to work | Inbound has defaulted to `disabled` since 0.10.5, and the flat `NetworkSpec(mode=...)` configures outbound only | Create the box with `inbound=InboundNetworkSpec(mode="enabled")`, or flip the existing box with the public flag — see [A new box is private](#a-new-box-is-private) |
+| A hostname resolves but the request fails | A destination or port rule can still block the connection | Check both lists and [test a new connection](#verify-a-policy-change-from-inside-the-box) to the intended port |
+| An update fails after you added denials | The replacement omitted `deny_net` | Repeat the denials or send `deny_net: []` to clear them. Include all intended grants. |
+| Opening a tunnel fails with `Box ${boxId} is not public; set public: true before opening a tunnel`, on code that used to work | Inbound defaults to `disabled`, and the flat `NetworkSpec(mode=...)` configures outbound only | Create the box with `inbound=InboundNetworkSpec(mode="enabled")`, or flip the existing box with the public flag — see [A new box is private](#a-new-box-is-private) |
 | `InvalidArgumentError: ... inbound.allow_net is not supported yet` | An inbound allowlist was passed. Inbound is governed by `mode` alone | Drop `allow_net` from the `InboundNetworkSpec`. To admit one audience rather than everyone, keep the box private and issue a signed URL |
 | The public flag call returns forbidden | The key's holder lacks write access to boxes in your organization | Use a credential with write access to boxes, or ask whoever administers the organization to make the change |
-| A box resolves fewer hosts than you expect, and you passed no `network` field | The box inherited your organization's default for limited outbound egress | Pass an explicit `NetworkSpec` with the hosts the box needs, so the box's egress is stated in your code rather than inherited |
+| A box has unexpected restrictions and you omitted `network` | Your organization may set a default outbound policy | Inspect the saved rules and specify the policy your box needs |
 
 ## Next steps
 
@@ -434,6 +425,6 @@ One more thing to know about a box you did not configure yourself. A box created
     Images, sizes, and the lifecycle controls that decide whether a shared URL still has a box behind it.
   </Card>
   <Card title="Network access" icon="shield-halved" href="/manage-sandbox/network-access">
-    The `NetworkSpec` parameter table and the egress allowlist in full.
+    Network settings, rule syntax and the difference between disabling networking at creation and while running.
   </Card>
 </CardGroup>
