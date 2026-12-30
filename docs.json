@@ -106,6 +106,7 @@
               "guides/error-handling",
               "guides/at-scale",
               "guides/deployment",
+              "guides/docker-in-box",
               "guides/agent-service-endpoint",
               "guides/image-registry-configuration"
             ]

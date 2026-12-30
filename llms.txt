@@ -50,6 +50,7 @@
 - [Error handling](/guides/error-handling.md): Tell command failure, timeout, parse failure, and low-level runtime errors apart — and recover from each separately.
 - [Running sandboxes at scale](/guides/at-scale.md): What breaks when you go from one sandbox to many, long-lived ones — and the four controls that keep it from breaking.
 - [Deploy in Docker or Kubernetes](/guides/deployment.md): Run a BoxLite-backed service inside Docker or on Kubernetes, where each sandbox still needs hardware virtualization.
+- [Run Docker inside a box](/guides/docker-in-box.md): Start Docker Engine in a privileged BoxLite guest, wait for the daemon, and run a container with the CLI or an SDK.
 - [Manage remote sandboxes over REST](/guides/agent-service-endpoint.md): Manage a fleet of sandboxes through one REST endpoint — your code needs only a URL and an API key, not local virtualization.
 - [Image registry configuration](/guides/image-registry-configuration.md): Pull agent images from private or custom OCI registries — a corporate registry, ghcr.io, quay.io, or a local caching proxy — instead of only…
 
