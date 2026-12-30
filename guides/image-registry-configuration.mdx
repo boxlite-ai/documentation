@@ -7,9 +7,12 @@ You declare the registries once at runtime level, and unqualified image names re
 
 ## Prerequisites
 
-- A working BoxLite install (Python `boxlite` or Node `@boxlite-ai/boxlite`) and a machine with hardware virtualization — see [Installation](/getting-started/installation#platform-and-virtualization-requirements-common-to-all-sdks).
-- The target image registry is reachable from your machine; for a private
-  registry, have credentials ready (username/password or bearer token).
+- [Install BoxLite](/getting-started/installation) for your example. Use Python or
+  Node.js for registry search and the CLI or Rust for the pull proxy.
+- Make sure you can reach the registry directly or through your proxy.
+  For a private registry, have your credentials ready.
+- To start a box, you need hardware virtualization.
+
 ### How it works
 When you create a box with a "non-fully-qualified" reference (such as
 `image="alpine"`), BoxLite must resolve it to a full reference (such as
@@ -19,12 +22,10 @@ When you create a box with a "non-fully-qualified" reference (such as
 - With `image_registries` configured, BoxLite tries each registry that has
   `search=True` in list order, and the first success wins; if all fail, it
   raises.
-- **A fully-qualified reference (such as
-  `quay.io/prometheus/prometheus:v2.40.1`) always skips the lookup list and
-  pulls directly from that registry.**
-- The SDK reads no local state: it **does not** automatically read any local
-  config file. The registry list is supplied entirely by your code, so behavior
-  is deterministic and does not depend on the host machine's environment.
+- A fully qualified reference such as `quay.io/prometheus/prometheus:v2.40.1`
+  skips the lookup list. [Proxy settings](#pull-proxy) still apply.
+- In an SDK, supply the registry list in your code. SDKs do not automatically
+  load the CLI configuration file.
 
 ## Quick Example
 
@@ -93,6 +94,80 @@ main();
 ```
 
 </CodeGroup>
+
+## Pull proxy
+
+Use `image_registry_proxy` to route image pulls through a proxy for one local
+runtime. The proxy forwards requests to the selected registry without changing
+the search order. It has no effect on traffic from inside a box.
+When a remote server pulls an image, the server's proxy settings apply.
+
+By default, BoxLite reads `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, and `NO_PROXY`
+from the process environment. For local pulls in Python, Node.js, Go, and C,
+use these variables. Those SDKs do not expose `image_registry_proxy`.
+
+Setting either proxy URL makes BoxLite ignore **all** proxy environment variables
+for pulls. Copy any exceptions you need from `NO_PROXY` into `no_proxy`.
+
+To pull `alpine` from Docker Hub through your proxy, replace
+`http://proxy.corp.example:3128` with your proxy URL. The examples bypass the
+proxy for `registry.local` and IP addresses in `10.0.0.0/8`.
+They set only `https_proxy`, so plain HTTP requests go directly to the registry.
+
+<Tabs>
+  <Tab title="CLI">
+    Save the following JSON as `config.json`.
+
+    ```json config.json
+    {
+      "image_registry_proxy": {
+        "https_proxy": "http://proxy.corp.example:3128",
+        "no_proxy": "registry.local,10.0.0.0/8"
+      }
+    }
+    ```
+
+    Pass the file to the CLI with `--config`.
+
+    ```bash
+    boxlite --config ./config.json pull alpine
+    ```
+
+    On success, the CLI prints the image reference, digest, and layer count.
+  </Tab>
+  <Tab title="Rust">
+    Set `BoxliteOptions.image_registry_proxy` when you create the runtime.
+    If your lockfile pins a crate without `ImageRegistryProxy`, run
+    `cargo update -p boxlite` to get the latest compatible release.
+
+    ```rust
+    use boxlite::{BoxliteOptions, BoxliteRuntime, ImageRegistryProxy};
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let runtime = BoxliteRuntime::new(BoxliteOptions {
+            image_registry_proxy: Some(ImageRegistryProxy {
+                https_proxy: Some("http://proxy.corp.example:3128".into()),
+                no_proxy: Some("registry.local,10.0.0.0/8".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })?;
+        runtime.images()?.pull("alpine").await?;
+        Ok(())
+    }
+    ```
+  </Tab>
+</Tabs>
+
+| Field | When to use it |
+| --- | --- |
+| `https_proxy` | Route HTTPS requests through the proxy. |
+| `http_proxy` | Route HTTP requests through the proxy. |
+| `no_proxy` | Bypass the proxy for comma-separated hosts, domains, IP addresses, or CIDR ranges. |
+
+Both proxy fields accept `http://` and `https://` URLs. An invalid URL or
+`no_proxy` without a proxy URL causes runtime creation to fail.
 
 ## Private / authenticated registries
 
@@ -238,7 +313,7 @@ Constructor signature:
 | `boxlite.Boxlite(options)` | Runtime handle (a synchronous context manager); construction is synchronous, do not `await` |
 | `runtime.create(...)` / `SimpleBox(... runtime=runtime)` | Resolves the image with the configured registry list and creates the box |
 | Non-qualified-name pull | Tries the `search=True` registries in list order, first success wins; if all fail it raises `RuntimeError` (Python) / usually a bare `Error` (Node) |
-| Fully-qualified name (reference with a host) | Skips the lookup list and pulls directly from that host |
+| Fully-qualified name (reference with a host) | Skips the lookup list and uses the named registry |
 
 > Tip: `box.exec(...)` **does not** raise when a command exits with a non-zero
 > code; it returns an `ExecResult` (Python fields `exit_code/stdout/stderr`;
@@ -298,8 +373,8 @@ boxlite.ImageRegistry(host="ghcr.io")            # search defaults to False
 boxlite.ImageRegistry(host="ghcr.io", search=True)
 ```
 
-Also confirm you are not using a fully-qualified name — a fully-qualified name
-(with a host) bypasses the lookup list and pulls directly.
+If your image name includes a registry host, BoxLite skips the lookup list.
+Use an unqualified name such as `alpine` to test the search order.
 
 ### Self-signed / internal HTTPS certificate verification fails
 
