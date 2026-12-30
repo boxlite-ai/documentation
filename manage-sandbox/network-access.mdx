@@ -1,11 +1,11 @@
 ---
 title: "Network access"
-description: "Control the sandbox's network boundary: expose a service to the host with port forwarding, restrict outbound traffic with an egress allowlist, or turn networking off entirely."
+description: "Forward ports, allow or deny outbound connections by hostname, IP range and port, and suspend networking on a running box."
 ---
 
 The sandbox has its own network stack behind a user-mode proxy, reachable at the fixed guest IP `192.168.127.2`. That is why a forwarded service must bind `0.0.0.0` rather than `127.0.0.1`.
 
-## Quick Example
+## Quick example
 
 ### Port forwarding: expose an in-sandbox HTTP service to the host
 
@@ -46,74 +46,70 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-### Egress allowlist: permit only specific hosts
+### Allow a subnet except for one destination
+
+This local example permits connections to a subnet but blocks port 443 on one address.
+It then removes the denial without widening access beyond that subnet.
+For a [Cloud example that tests real connections](/cloud/network-policy#verify-a-policy-change-from-inside-the-box), use a remote runtime.
 
 ```python
 import asyncio
 
-import boxlite
 from boxlite import NetworkSpec, OutboundNetworkSpec, SimpleBox
 
-async def main() -> None:
-    try:
-        # only example.com may be resolved/accessed; all other hosts are sinkholed to 0.0.0.0
-        async with SimpleBox(
-            image="alpine:latest",
-            network=NetworkSpec(outbound=OutboundNetworkSpec(mode="enabled", allow_net=["example.com"])),
-        ) as box:
-            # allowed host -> resolves to a real IP
-            allowed = await box.exec("nslookup", "example.com")
-            print(f"example.com  exit={allowed.exit_code} (allowed)")
 
-            # disallowed host -> resolves to 0.0.0.0 (blocked)
-            blocked = await box.exec("nslookup", "github.com")
-            print(f"github.com   exit={blocked.exit_code}")
-            print("sinkholed:", "0.0.0.0" in blocked.stdout)
-    except Exception as exc:
-        print(f"Failed: {type(exc).__name__}: {exc}")
+async def main():
+    allow = ["192.0.2.0/24"]
+    rules = OutboundNetworkSpec(
+        mode="enabled", allow_net=allow, deny_net=["192.0.2.8:443"]
+    )
+    async with SimpleBox(
+        image="alpine:latest",
+        cmd=["sleep", "300"],
+        network=NetworkSpec(outbound=rules),
+    ) as box:
+        print((await box.info()).network.outbound)
+        await box.network.update_outbound(
+            OutboundNetworkSpec(mode="enabled", allow_net=allow, deny_net=[])
+        )
+        print((await box.info()).network.outbound)
 
-if __name__ == "__main__":
-    asyncio.run(main())
+
+asyncio.run(main())
 ```
+
+The addresses are for illustration. Replace them with your own subnet and destination before testing traffic.
 
 ### Node: port forwarding plus egress allowlist
 
-```typescript
-// npm install @boxlite-ai/boxlite  (note the package name)
-import { SimpleBox } from "@boxlite-ai/boxlite";
+Node.js uses `allowNet` and `denyNet`. Pass the same outbound object shape at creation and on update.
 
-async function main(): Promise<void> {
-  try {
-    // port forwarding: ports is an array of objects { hostPort, guestPort, protocol? }
-    // egress allowlist: network = { outbound: { mode: "enabled", allowNet: [...] } }
-    const box = new SimpleBox({
-      image: "python:alpine",
-      name: "net-demo-node",
-      reuseExisting: true,
-      ports: [{ hostPort: 18790, guestPort: 18790 }],
-      network: { outbound: { mode: "enabled", allowNet: ["example.com"] } },
-    });
+```javascript
+import { SimpleBox } from "@boxlite-ai/boxlite"
 
-    // likewise must bind to 0.0.0.0
-    await box.exec(
-      "sh",
-      "-c",
-      "nohup python -m http.server 18790 --bind 0.0.0.0 > /dev/null 2>&1 &",
-    );
+const allowNet = ["192.0.2.0/24"]
+const box = new SimpleBox({
+  image: "python:alpine",
+  ports: [{ hostPort: 18790, guestPort: 18790 }],
+  network: {
+    outbound: { mode: "enabled", allowNet, denyNet: ["192.0.2.8:443"] },
+  },
+})
 
-    const r = await box.exec("nslookup", "example.com");
-    console.log(`example.com exitCode=${r.exitCode}`);
-
-    await box.stop();
-  } catch (err) {
-    console.error("Failed:", err instanceof Error ? err.message : err);
-  }
+try {
+  await box.exec(
+    "sh", "-c",
+    "nohup python -m http.server 18790 --bind 0.0.0.0 >/dev/null 2>&1 &",
+  )
+  console.log((await box.info()).network?.outbound)
+  await box.network.updateOutbound({ mode: "enabled", allowNet, denyNet: [] })
+  console.log((await box.info()).network?.outbound)
+} finally {
+  await box.stop()
 }
-
-main();
 ```
 
-## Parameters and Returns
+## Parameters and returns
 
 ### Port forwarding (`ports`)
 
@@ -141,56 +137,67 @@ Underlying `PortSpec` fields (source: `sdks/python/src/options.rs`):
 
 ### Network policy `network` (`NetworkSpec`)
 
-`NetworkSpec` has two independent halves. **Outbound** is what the box may reach on the
-way out; **inbound** is whether anything outside may reach the services it exposes.
+`NetworkSpec(outbound=None, inbound=None)` configures the two directions independently.
+Use `OutboundNetworkSpec` for connections from the box.
+On Cloud, `InboundNetworkSpec(mode="enabled")` [makes the box public](/cloud/network-policy#a-new-box-is-private).
+Inbound defaults to private and accepts no allowlist.
 
-Python constructor: `NetworkSpec(outbound=None, inbound=None)`
+### Egress allowlist (`network`, `NetworkSpec`)
 
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `outbound` | `OutboundNetworkSpec` | Optional | `None` — full egress | What the box may reach |
-| `inbound` | `InboundNetworkSpec` | Optional | `None` — resolved as `disabled`, i.e. private | Whether anything outside may reach the box |
+Use `OutboundNetworkSpec(mode="enabled", allow_net=[], deny_net=None)` in Python.
+In Node.js, pass a plain object under `network.outbound`.
 
-`OutboundNetworkSpec(mode, allow_net=[])`:
+| Python and REST | Node.js | Effect |
+|---|---|---|
+| `mode` | `mode` | `enabled` permits traffic subject to the rules. `disabled` blocks network traffic and requires an empty allowlist. |
+| `allow_net` | `allowNet` | A nonempty list restricts ordinary outbound traffic to matching destinations. An empty list removes that restriction. |
+| `deny_net` | `denyNet` | A matching denial wins, even with an empty allowlist or a more specific grant. Send `[]` to clear denials. |
 
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `mode` | `str` | Required | — | `"enabled"` (networking on) / `"disabled"` (no network interface at all) |
-| `allow_net` | `list[str]` | Optional | `[]` | Egress allowlist hosts; an empty list means no restriction (full internet). When non-empty, only these hosts resolve to real IPs and all others are sinkholed to `0.0.0.0`. Supports exact matches and `*.example.com` wildcards |
+A [configured secret](/manage-sandbox/secrets-and-security) also grants TLS access to its host on port 443, even with a nonempty allowlist.
+A matching denial still wins.
+When filtering is active, private, loopback and carrier-grade NAT addresses need an explicit IP or CIDR grant for that port.
 
-`InboundNetworkSpec(mode, allow_net=[])`:
+### Destination rules
 
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `mode` | `str` | Required | — | `"enabled"` (services the box exposes are publicly reachable) / `"disabled"` (private) |
-| `allow_net` | `list[str]` | Optional | `[]` | **Must stay empty.** It exists for shape symmetry with the outbound side; no layer enforces an inbound allowlist, and a non-empty value raises `InvalidArgumentError` before the request is sent |
+Use one destination per list entry. Both lists accept the same syntax.
 
-Typical combinations:
+| Destination | Example | Matches |
+|---|---|---|
+| Hostname | `api.example.com` | The exact name |
+| Wildcard | `*.example.com:443` | Subdomains on port 443, excluding `example.com` itself |
+| IPv4 address | `192.0.2.8:443` | TCP or UDP on port 443 at this address |
+| CIDR | `192.0.2.0/24` | Addresses in the subnet, on any port |
+| IPv6 address or CIDR | `[2001:db8::1]:443` or `2001:db8::/32` | Use brackets around an IPv6 address or prefix when specifying a port |
 
-| Configuration | Effect |
-|---|---|
-| Omitting `network` entirely (the default) | Full egress, and private — nothing outside can reach the box |
-| `NetworkSpec(outbound=OutboundNetworkSpec(mode="enabled", allow_net=["example.com"]))` | Only the listed hosts are reachable; all others are sinkholed to `0.0.0.0` |
-| `NetworkSpec(outbound=OutboundNetworkSpec(mode="disabled"))` | The sandbox has no network interface; DNS and outbound connections all fail, while local commands and file operations work normally |
-| `NetworkSpec(inbound=InboundNetworkSpec(mode="enabled"))` | The box's services are publicly reachable. On Cloud this is the public flag — see [Network policy](/cloud/network-policy#a-new-box-is-private) |
+An IP or CIDR rule without a port covers every port.
+IPv4-mapped IPv6 addresses follow IPv4 rules. Adding an IPv6 rule does not enable IPv6 connectivity.
 
-<Warning>
-**The flat `mode` and `allow_net` keywords configure outbound only.** They are a
-deprecated compatibility shim kept so older code keeps working:
-`NetworkSpec(mode="enabled")` has never been a way to make a box reachable from
-outside, and since 0.10.5 inbound defaults to `disabled`, so code relying on the older
-implicit default now gets a private box. Use the nested form.
+**Hostname grants** allow HTTP on port 80 and TLS on port 443 by default.
+With a port, they allow either protocol on that port.
+BoxLite checks the initial HTTP `Host` or TLS server name (SNI).
 
-Mixing the two shapes is refused outright, in the constructor:
+For UDP, a hostname-only allowlist cannot grant access. Add a matching IP or CIDR rule.
 
-```
-ValueError: NetworkSpec cannot mix outbound with legacy mode/allow_net
-```
-</Warning>
+**Hostname denials** cover every port unless you specify one.
+On affected ports, BoxLite blocks TCP when it cannot identify the name unambiguously.
+It also blocks UDP, including QUIC, on those ports.
 
-> Node: there are no `NetworkSpec` classes — pass a plain object, with camelCase
-> `allowNet`: `{ outbound: { mode: "enabled", allowNet: ["example.com"] }, inbound: { mode: "disabled" } }`.
-> Its deprecated flat `mode` / `allowNet` behave as above.
+### Replace a policy
+
+Use `box.network.update_outbound(...)` in Python or `box.network.updateOutbound(...)` in Node.js.
+Each call replaces the outbound direction and leaves inbound settings unchanged.
+See [Cloud examples](/cloud/network-policy#replace-rules-on-a-running-box) for SDK, CLI and REST requests.
+
+- Repeat every allow rule you want to keep. Omitting the allowlist clears it.
+- Include existing denials or explicitly send an empty list. Python `None` and Node.js `undefined` omit the field, which can fail when denials exist.
+- Test with a fresh TCP connection or UDP flow. Existing flows keep their original rules.
+
+### Disable or resume networking
+
+| When you set `mode="disabled"` | What happens | How to enable networking |
+|---|---|---|
+| At creation | The box starts without a network interface. | Create a box with networking enabled. A live update cannot add an interface. |
+| On a running box with an interface | Traffic pauses, including DNS and inbound traffic. Control and `exec` remain available. | Set `mode="enabled"` and supply the complete desired rules. |
 
 ### Return value (for verification)
 
@@ -199,7 +206,7 @@ ValueError: NetworkSpec cannot mix outbound with legacy mode/allow_net
 | Field | Type | Description |
 |---|---|---|
 | `exit_code` | `int` | Process exit code. A non-zero value **does not raise**; check it yourself |
-| `stdout` | `str` | Standard output (for allowlist verification, check whether it contains `0.0.0.0`) |
+| `stdout` | `str` | Standard output from the command |
 | `stderr` | `str` | Standard error |
 | `error_message` | `str \| None` | Non-`None` only when the process died abnormally |
 
@@ -212,16 +219,11 @@ This is the most common issue. If the in-sandbox service binds to `127.0.0.1` (l
 - Symptom: `urllib.request.urlopen` / `curl` on the host reports `Connection refused` or times out.
 - Fix: the in-sandbox service must bind to `0.0.0.0`, for example `python -m http.server 18789 --bind 0.0.0.0`, Flask `app.run(host="0.0.0.0")`, or uvicorn `--host 0.0.0.0`.
 
-### The egress allowlist appears not to work / mistaking "blocked" for "errors out"
+### DNS resolves a host but a request fails
 
-An allowlist block is not "the connection errors out"; it is a **DNS sinkhole**: a disallowed host resolves to `0.0.0.0`.
-
-- How to verify: run `exec("nslookup", "<host>")` and check whether `result.stdout` contains `0.0.0.0`, rather than checking `exit_code` (a sinkholed `nslookup` may still return `exit_code == 0`).
-- So to decide "was it blocked", inspect the stdout content, as in the second Quick Example.
-
-### After `mode="disabled"`, all networking commands fail (this is expected)
-
-In disabled mode the sandbox has no network interface: `nslookup`, `pip install`, `apk add`, and similar commands fail (`exit_code != 0`), while `echo`, `ls`, and reading or writing files work normally. This is by design. To use the network, switch to `mode="enabled"`.
+A lookup can return `0.0.0.0` for a blocked name, or return a real address while a port rule still blocks traffic.
+Try a new connection using the intended protocol, hostname and port.
+Compare the result with a known working destination and the saved rules in `boxlite inspect`.
 
 ### `exec` returns a non-zero exit code without raising
 
@@ -229,7 +231,10 @@ In disabled mode the sandbox has no network interface: `nslookup`, `pip install`
 
 ### Host port already in use / re-creating a box with the same name
 
-Startup fails when the host `host_port` is already in use. Switch to a free port, or confirm no leftover box from a previous run is still holding the port. When using `name=`, combining it with `reuse_existing=True` lets you reuse an existing box of the same name and avoid "already exists" errors.
+If the host port is in use, choose a free port or stop the box holding it.
+
+Reusing a named box leaves its policy unchanged. A mismatch with requested rules can prevent reuse.
+Update the running box explicitly to change its rules.
 
 ### Notes on UDP port forwarding
 
