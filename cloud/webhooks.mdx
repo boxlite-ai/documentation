@@ -1,0 +1,73 @@
+---
+title: "Receive organization webhooks"
+sidebarTitle: "Webhooks"
+description: "Connect a public HTTPS endpoint to BoxLite Cloud, verify signed events, and investigate failed deliveries in the Dashboard."
+---
+
+Use a webhook to react when a box or volume changes state. For example, your application can record when an idle box starts shutting down without polling its status.
+
+Each organization has one callback URL for all box and volume events. Only the organization owner can manage it in the Dashboard.
+
+## Connect your receiver
+
+1. In the [Dashboard](https://app.boxlite.ai), select your organization and open **Management → Webhooks**.
+2. In **Callback URL**, enter a public HTTPS endpoint that accepts `POST` requests, such as `https://events.example.com/boxlite`. Omit credentials and URL fragments.
+3. Select **Save** and wait for **Configured**. This confirms the address. Send a test to confirm delivery.
+4. Under **Signing secret**, select **Show**, then **Copy**. Store the secret on your receiver and select **Hide**.
+
+BoxLite uses Svix to sign and deliver requests. Pass the secret, original headers and raw request body to a [Svix verifier](https://docs.svix.com/receiving/verifying-payloads/how) before parsing the JSON. Reject invalid signatures. Return an HTTP `2xx` response once you accept a verified message.
+
+## Test delivery
+
+Select **Test**. Your receiver gets a signed `svix.ping` with the body `{"success":true}`. Handle this ping separately from resource events because it has no `event` or `id` field.
+
+| Dashboard result | What to do |
+| --- | --- |
+| **Test delivered** | Check the HTTP status and look for the ping in your receiver logs. |
+| **Test delivery failed** | Check the reported HTTP status. For **No HTTP response**, check that the URL is reachable over HTTPS. |
+| **Delivery confirmation timed out** | Select **Check again** to look up the same test. Your receiver may already have accepted it. |
+
+Confirmation times out after 30 seconds. You can check the result for five minutes or until you change the callback. Each organization can send one new test every 10 seconds.
+
+## Read a box or volume event
+
+Use `event` to choose a handler. The payload's `id` identifies the box or volume, and `organizationId` identifies its organization.
+
+| Event | What to read |
+| --- | --- |
+| `box.created` | The box's initial `state`, `class` and `createdAt` time |
+| `box.state.updated` | The transition from `oldState` to `newState`, plus `actorKind` and `reason` when available |
+| `volume.created` | The volume's `name`, initial `state` and `createdAt` time |
+| `volume.state.updated` | The volume's `name`, `oldState` and `newState` |
+
+For example, when [idle stop](/cloud/box-lifecycle) starts, your receiver can get this message.
+
+```json
+{
+  "event": "box.state.updated",
+  "timestamp": "2026-12-23T10:30:01.000Z",
+  "organizationId": "org-123",
+  "id": "box-123",
+  "oldState": "started",
+  "newState": "stopping",
+  "actorKind": "platform",
+  "reason": "auto_stop",
+  "updatedAt": "2026-12-23T10:30:00.000Z"
+}
+```
+
+If you need to know when shutdown finishes, wait for `newState` to equal `stopped`. That update can omit `actorKind` and `reason`.
+
+## Investigate a failed delivery
+
+**Recent messages** shows up to ten messages, newest first. **Failed** filters that list. Select **Refresh** to update the statuses without sending a ping.
+
+1. Expand a failed row and copy its **Message ID**.
+2. Find that ID in your receiver logs using the `svix-id` or `webhook-id` request header. Two transitions can share a **Resource ID** but have different message IDs.
+3. Fix the receiver and select **Test** to check connectivity. Each test sends a new ping. It does not replay the failed event.
+
+## Change or remove the callback
+
+To switch receivers, edit **Callback URL** and select **Save**. Keep the previous receiver available while the change syncs. The **Last confirmed address** may still receive events, and earlier messages stay in the list.
+
+To stop deliveries, select the **Remove callback** trash icon beside **Save**, then **Confirm removal**. Adding a callback after removal starts a new message history.
