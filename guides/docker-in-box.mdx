@@ -1,0 +1,280 @@
+---
+title: "Run Docker inside a box"
+sidebarTitle: "Docker inside a box"
+description: "Start Docker Engine in a privileged BoxLite guest, wait for the daemon, and run a container with the CLI or an SDK."
+---
+
+Give a build or test job its own Docker daemon. The daemon, images and containers live inside the box. You can run a container without sharing your host's Docker socket.
+
+If your service runs BoxLite inside a container, see [Deploy in Docker or Kubernetes](/guides/deployment).
+
+## Prepare the runtime
+
+You need both a Docker-capable guest kernel and a privileged box. Guest privilege lets Docker mount filesystems and manage networking inside the VM. It leaves the host sandbox in place.
+
+1. Follow the [guest kernel instructions](https://github.com/boxlite-ai/boxlite/blob/main/docs/guides/docker-in-docker.md) for Linux x86_64 or Apple Silicon. Standard libkrun builds use the ordinary kernel.
+2. For libkrun, keep `BOXLITE_LIBKRUNFW_SOURCE` set to the prepared firmware directory while building the CLI or SDK. Restart the runtime after rebuilding.
+3. Allow access to Docker Hub. BoxLite pulls the Docker image, then the guest pulls BusyBox.
+
+| Interface | Build from the BoxLite source root |
+| --- | --- |
+| CLI | `make cli` |
+| Python | `make dev:python` |
+| Node.js | `make dev:node` |
+| Go | `make dev:go` |
+| C | `make dev:c` |
+
+## Run a container
+
+Choose one example. The image's entrypoint starts `dockerd` on the guest's Unix socket. Each example waits up to two minutes for `docker info` to succeed before running BusyBox.
+
+<Tabs>
+<Tab title="CLI">
+Use `boxlite serve` to set `advanced.privileged` in the local REST request. The `run` and `create` commands have no `--privileged` flag.
+
+Add the build directory (`target/debug`) to `PATH` in both terminals. Start the server in the first terminal.
+
+```bash
+boxlite serve --host 127.0.0.1 --port 8100
+```
+
+In another terminal, save this script as `docker-demo.sh` and run `bash docker-demo.sh`. It uses `curl` to create the box and the CLI to start it, run Docker and remove the box.
+
+```bash docker-demo.sh
+#!/usr/bin/env bash
+set -eu
+server=http://127.0.0.1:8100
+curl -fsS -o /dev/null -H 'Content-Type: application/json' "$server/v1/boxes" --data-binary @- <<'JSON'
+{
+  "name": "docker-demo",
+  "image": "docker:27.5.1-dind",
+  "cpus": 2,
+  "memory_mib": 2048,
+  "disk_size_gb": 10,
+  "advanced": {"privileged": true},
+  "cmd": ["dockerd", "--host=unix:///var/run/docker.sock",
+          "--storage-driver=overlay2", "--dns-search=."]
+}
+JSON
+
+trap 'boxlite --url "$server" rm --force docker-demo' EXIT
+boxlite --url "$server" start docker-demo
+boxlite --url "$server" exec docker-demo -- timeout 120 sh -c \
+  'until docker info >/dev/null 2>&1; do sleep 1; done'
+boxlite --url "$server" exec docker-demo -- docker run --rm busybox:1.37.0 echo docker-in-box
+```
+
+Stop the server with **Ctrl+C** when the script finishes.
+</Tab>
+<Tab title="Python">
+Run `python docker_demo.py` in the environment where you built the SDK. The `SimpleBox` context manager starts the box on entry and stops it on exit.
+
+```python docker_demo.py
+import asyncio
+from boxlite import AdvancedBoxOptions, SimpleBox
+
+
+async def main():
+    async with SimpleBox(
+        image="docker:27.5.1-dind",
+        cpus=2, memory_mib=2048, disk_size_gb=10,
+        advanced=AdvancedBoxOptions(privileged=True),
+        cmd=["dockerd", "--host=unix:///var/run/docker.sock",
+             "--storage-driver=overlay2", "--dns-search=."],
+    ) as box:
+        result = await box.exec("sh", "-c", """
+            timeout 120 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done' &&
+            docker run --rm busybox:1.37.0 echo docker-in-box
+        """)
+        if result.exit_code != 0:
+            raise RuntimeError(result.stderr or result.error_message or "Docker failed")
+        print(result.stdout.strip())
+
+
+asyncio.run(main())
+```
+</Tab>
+<Tab title="Node.js">
+Save `docker-demo.mjs` in `examples/node`, where `make dev:node` links the SDK. Run `node docker-demo.mjs` there. The five-minute `execSync()` timeout covers both daemon startup and the image pull.
+
+```javascript docker-demo.mjs
+import { JsBoxlite } from "@boxlite-ai/boxlite";
+
+const runtime = JsBoxlite.withDefaultConfig();
+try {
+  const box = await runtime.create({
+    image: "docker:27.5.1-dind",
+    cpus: 2, memoryMib: 2048, diskSizeGb: 10,
+    advanced: { privileged: true },
+    cmd: ["dockerd", "--host=unix:///var/run/docker.sock",
+          "--storage-driver=overlay2", "--dns-search=."],
+    autoRemove: true,
+  });
+  try {
+    await box.start();
+    const result = await box.execSync("sh", ["-c", `
+      timeout 120 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done' &&
+      docker run --rm busybox:1.37.0 echo docker-in-box
+    `], undefined, undefined, 300);
+    if (result.exitCode !== 0) {
+      throw new Error(result.stderr || result.errorMessage || "Docker failed");
+    }
+    console.log(result.stdout.trim());
+  } finally {
+    await box.stop();
+  }
+} finally {
+  runtime.close();
+}
+```
+</Tab>
+<Tab title="Go">
+Save the file outside the source checkout. From the [Go SDK directory](https://github.com/boxlite-ai/boxlite/tree/main/sdks/go), run `go run -tags boxlite_dev /path/to/docker-demo.go` to link the local build.
+
+```go docker-demo.go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    "github.com/boxlite-ai/boxlite/sdks/go"
+)
+
+func run(ctx context.Context) error {
+    runtime, err := boxlite.NewRuntime()
+    if err != nil {
+        return err
+    }
+    defer runtime.Close()
+
+    advanced, err := boxlite.NewAdvancedBoxOptions()
+    if err != nil {
+        return err
+    }
+    defer advanced.Close()
+    if err := advanced.SetPrivileged(true); err != nil {
+        return err
+    }
+
+    box, err := runtime.Create(ctx, "docker:27.5.1-dind",
+        boxlite.WithCPUs(2), boxlite.WithMemory(2048), boxlite.WithDiskSize(10),
+        boxlite.WithAdvancedOptions(advanced), boxlite.WithAutoRemove(true),
+        boxlite.WithCmd("dockerd", "--host=unix:///var/run/docker.sock",
+            "--storage-driver=overlay2", "--dns-search=."),
+    )
+    if err != nil {
+        return err
+    }
+    defer box.Close()
+    if err := box.Start(ctx); err != nil {
+        return err
+    }
+    defer box.Stop(ctx)
+
+    result, err := box.Exec(ctx, "sh", "-c", `
+        timeout 120 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done' &&
+        docker run --rm busybox:1.37.0 echo docker-in-box
+    `)
+    if err != nil {
+        return err
+    }
+    if result.ExitCode != 0 {
+        return fmt.Errorf("Docker exited with %d: %s", result.ExitCode, result.Stderr)
+    }
+    fmt.Print(result.Stdout)
+    return nil
+}
+
+func main() {
+    if err := run(context.Background()); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+</Tab>
+<Tab title="C">
+Save `docker-demo.c` in the BoxLite source root. The [C example helpers](https://github.com/boxlite-ai/boxlite/blob/main/examples/c/example_common.h) wait for the SDK's asynchronous callbacks.
+
+```c docker-demo.c
+#include "example_common.h"
+
+static void output(const char *text, int is_stderr, void *data) {
+    (void)data;
+    fputs(text, is_stderr ? stderr : stdout);
+}
+
+int main(void) {
+    CBoxliteRuntime *rt = create_runtime_or_exit();
+    if (!rt) return 1;
+    CBoxliteOptions *opts = NULL;
+    CAdvancedBoxOptions *advanced = NULL;
+    CBoxliteError error = {0};
+    ExampleBoxRequest request = {0};
+    int status = 1;
+    const char *cmd[] = {"dockerd", "--host=unix:///var/run/docker.sock",
+                         "--storage-driver=overlay2", "--dns-search=."};
+    const char *args[] = {
+        "-c",
+        "timeout 120 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done' && "
+        "docker run --rm busybox:1.37.0 echo docker-in-box"
+    };
+
+    if (boxlite_options_new("docker:27.5.1-dind", &opts, &error) != Ok ||
+        boxlite_advanced_options_new(&advanced, &error) != Ok ||
+        boxlite_advanced_options_set_privileged(advanced, 1) != Ok)
+        goto cleanup;
+    boxlite_options_set_advanced(opts, advanced);
+    boxlite_options_set_cpus(opts, 2);
+    boxlite_options_set_memory(opts, 2048);
+    boxlite_options_set_disk_size_gb(opts, 10);
+    boxlite_options_set_cmd(opts, cmd, 4);
+    boxlite_options_set_auto_remove(opts, 1);
+
+    if (boxlite_create_box(rt, opts, example_on_box_created, &request, &error) != Ok)
+        goto cleanup;
+    opts = NULL;  // The runtime owns the options after submission.
+    if (!example_drain_until_done(rt, &request.done, "create") || request.error_code != Ok)
+        goto cleanup;
+    if (example_start_box(rt, request.box, &error) != Ok)
+        goto cleanup;
+
+    if (execute_and_wait(rt, request.box, "sh", args, 2, output, NULL,
+                         &status, &error) != Ok)
+        status = 1;
+    CBoxliteError stop_error = {0};
+    if (example_stop_box(rt, request.box, &stop_error) != Ok)
+        status = 1;
+    boxlite_error_free(&stop_error);
+
+cleanup:
+    if (error.message) print_error("Docker example", &error);
+    boxlite_error_free(&error);
+    boxlite_box_free(request.box);
+    boxlite_advanced_options_free(advanced);
+    boxlite_options_free(opts);
+    boxlite_runtime_free(rt);
+    return status;
+}
+```
+
+Compile and run it from the source root using the library built by `make dev:c`.
+
+```bash
+cc -std=c11 -Iexamples/c -Isdks/c/include docker-demo.c \
+  -Ltarget/debug -Wl,-rpath,"$PWD/target/debug" -lboxlite -o docker-demo
+./docker-demo
+```
+</Tab>
+</Tabs>
+
+Look for `docker-in-box` in the output. BusyBox prints that line from inside the new container. The examples then remove the box and its Docker data.
+
+## Troubleshoot startup
+
+| Symptom | What to check |
+| --- | --- |
+| Box creation rejects the capability settings | Enable guest privilege on a new box and omit explicit capability overrides. |
+| `docker info` times out | Check that the running binary uses the Docker-capable kernel and that you enabled guest privilege. Docker needs overlayfs, bridge networking and netfilter. |
+| `docker info` succeeds but the pull fails | Check [outbound network access](/manage-sandbox/network-access) from inside the box and the registry's response. |

@@ -20,6 +20,9 @@ The mental model that carries through all of it: **one agent session, one sandbo
   <Card title="Deployment" icon="server" href="/guides/deployment">
     Docker and Kubernetes, where each sandbox still needs virtualization.
   </Card>
+  <Card title="Docker inside a box" icon="box" href="/guides/docker-in-box">
+    Run a build or test container with a Docker daemon inside the guest.
+  </Card>
   <Card title="Agent service endpoint" icon="cloud-arrow-up" href="/guides/agent-service-endpoint">
     One REST endpoint over a fleet — your code needs a URL and a key.
   </Card>
@@ -34,6 +37,7 @@ The mental model that carries through all of it: **one agent session, one sandbo
 |---|---|
 | My code works but fails in odd ways | [error handling](/guides/error-handling) |
 | I need hundreds of concurrent sandboxes | [at scale](/guides/at-scale) |
-| I need this in Docker or Kubernetes | [deployment](/guides/deployment) |
+| I need a Docker daemon inside a sandbox | [Docker inside a box](/guides/docker-in-box) |
+| I need BoxLite inside Docker or Kubernetes | [deployment](/guides/deployment) |
 | I want a hosted fleet instead of running one | [index](/cloud) |
 | My images live in a private registry | [image registry configuration](/guides/image-registry-configuration) |

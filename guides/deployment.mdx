@@ -5,6 +5,8 @@ description: "Run a BoxLite-backed service inside Docker or on Kubernetes, where
 
 One constraint shapes every decision here: your container must reach the host's virtualization device (`/dev/kvm` on Linux). Granting it is a privileged operation with a real security cost, and every decision below is about paying that cost deliberately.
 
+To run Docker Engine inside a BoxLite guest, see [Run Docker inside a box](/guides/docker-in-box).
+
 ## Prerequisites
 
 - A working BoxLite install (Python `boxlite` or Node `@boxlite-ai/boxlite`) and a machine with hardware virtualization — see [Installation](/getting-started/installation#platform-and-virtualization-requirements-common-to-all-sdks).
