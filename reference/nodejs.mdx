@@ -400,10 +400,25 @@ main();
 
 | Method | Signature | Notes |
 |---|---|---|
-| `info` | `() => JsBoxInfo` | sync |
+| `info` | `() => Promise<JsBoxInfo>` | Read box metadata, including `vmm` when known. |
+| `resize` | `(options?: JsResizeOptions) => Promise<JsBoxResources>` | Omit options to query resources. Set `cpus`, `memoryMib` or `diskSizeGb` to [resize a Native box](/manage-sandbox/vmm). |
 | `exec` | `(cmd, args?, env?, tty?) => Promise<JsExecution>` | Execute a command |
 | `stop` | `() => Promise<void>` | Stop the box |
 | `metrics` | `() => Promise<JsBoxMetrics>` | Resource metrics |
+
+To [select a VMM](/manage-sandbox/vmm), pass `advanced: { vmm: "native" }` in the low-level `JsBoxOptions` when creating the box.
+
+Use the `mount` property for [runtime mounts](/manage-sandbox/volumes) and call `executions()` for [session recovery](/agent-tools/execution-recovery). Await each operation.
+
+| Operation | Resolved value | Purpose |
+|---|---|---|
+| `box.mount.add({ source, target, readOnly: true })` | `JsMountInfo` | Mount a host directory read-only. |
+| `box.mount.list()` | `JsMountInfo[]` | Inspect guest paths and mount states. |
+| `box.mount.get(target)` | `JsMountInfo` or `null` | Look up one guest path. |
+| `box.mount.remove(target)` | `void` | Remove that mount. |
+| `box.executions().list()` | `JsExecutionInfo[]` | Discover live execution IDs. |
+| `box.executions().get(id)` | `JsExecution` | Control a session without claiming its output. |
+| `box.executions().attach(id, stdin?)` | `JsExecution` | Read live output. Pass `false` to leave stdin alone. |
 
 `JsExecution` methods:
 

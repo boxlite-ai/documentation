@@ -63,7 +63,7 @@ The main symbols importable via the top-level `from boxlite import ...`:
 | Exceptions | `BoxliteError`, `ExecError`, `TimeoutError`, `ParseError` |
 | Snapshot / export | `SnapshotHandle`, `SnapshotInfo`, `SnapshotOptions`, `CloneOptions`, `ExportOptions`, `CopyOptions`, `HealthCheckOptions` |
 
-> Note: `AdvancedBoxOptions` is exported at the top level — `from boxlite import AdvancedBoxOptions` (see [4.7 Security options](#security-options-securityoptions-advancedboxoptions)).
+> Note: `AdvancedBoxOptions` is exported at the top level — `from boxlite import AdvancedBoxOptions` (see [4.7 Security options](#security-options)).
 
 ### `Boxlite` (runtime handle)
 
@@ -190,11 +190,28 @@ if __name__ == "__main__":
 | `copy_out` | `(container_src, host_dest, copy_options=None)` | async |
 | `clone_box` | `(*, options=None, name=None)` | async, returns a new `Box` |
 | `export` | `(*, options=None, dest)` | async |
-| `attach` | `(execution_id=None)` | async. **With no argument, attaches to the init session** — the `entrypoint + cmd` process — which is the only way to read its exit code. With an `execution_id`, reattaches to that exec session. Not available on `SimpleBox` or the sync API |
+| `attach` | `(execution_id=None, stdin=True)` | Attach to the main command or a specific execution. Pass `stdin=False` for output only. |
 | `info` | `() -> BoxInfo` | async — `await` it |
+| `resize` | `(*, cpus=None, memory_mib=None, disk_size_gb=None)` | Await `box.resize()` to query `BoxResources`. Pass absolute targets to [resize a Native box](/manage-sandbox/vmm). |
 | `metrics` | `() -> BoxMetrics` | async |
 
-Properties: `id`, `name`, `snapshot` (`SnapshotHandle`).
+Properties include `id`, `name`, `snapshot` and `mount`. Call `box.executions()` to get the execution handle for this box.
+
+#### Mounts and live executions
+
+Await each operation below on a low-level `Box`. Neither listing starts a stopped box.
+
+| Operation | Returns | Purpose |
+|---|---|---|
+| `box.mount.add(options)` | `MountInfo` | Pass `MountOptions(source=host_path, target=guest_path, read_only=True)` for a read-only directory. |
+| `box.mount.list()` | `list[MountInfo]` | Inspect targets and their `state`. |
+| `box.mount.get(target)` | `MountInfo` or `None` | Look up a guest path. |
+| `box.mount.remove(target)` | `None` | Remove the mount at that path. |
+| `box.executions().list()` | `list[ExecutionInfo]` | Discover live execution IDs. |
+| `box.executions().get(execution_id)` | `Execution` | Recover control without taking the output reader. |
+| `box.executions().attach(execution_id, stdin=True)` | `Execution` | Open live streams. Pass `stdin=False` to observe only. |
+
+See [runtime mounts](/manage-sandbox/volumes) and [execution recovery](/agent-tools/execution-recovery) for examples.
 
 > For most cases, prefer a high-level wrapper such as `SimpleBox` over the bare `Box`; the wrapper handles the env dict→list conversion, stdout/stderr collection, and timeout conversion automatically.
 
@@ -226,7 +243,7 @@ BoxOptions(
 | `ports` | `list[tuple]` | optional | `[]` | Port forwarding `(host_port, guest_port, protocol)` |
 | `auto_remove` | `bool` | optional | `True` (in the high-level wrappers) | Auto-clean on stop |
 | `detach` | `bool` | optional | `False` | Survive parent-process exit |
-| `advanced` | `AdvancedBoxOptions` | optional | `None` | **Security / health-check container**; see [4.7](#security-options-securityoptions-advancedboxoptions) |
+| `advanced` | `AdvancedBoxOptions` | optional | `None` | [Security](#security-options), health checks and [VMM selection](/manage-sandbox/vmm). Use `AdvancedBoxOptions(vmm="native")` to select Native. |
 | `secrets` | `list[Secret]` | optional | `[]` | Outbound HTTP(S) credential substitution; see [4.8](#secrets-vault) |
 
 > **On the `cpus` / `memory_mib` defaults**: when unset, the SDK passes `None` and the runtime applies **1 vCPU / 1024 MiB** (`vm_defaults` in `src/boxlite/src/runtime/constants.rs`). The module-level `DEFAULT_CPUS` / `DEFAULT_MEMORY_MIB` constants are reference values and are not applied on this path. Production code should pass these values explicitly. See [Compute resources](/manage-sandbox/compute-resources).
@@ -261,9 +278,9 @@ opts = BoxOptions(
 
 > The CLI's `-v host:box:ro` string syntax belongs to the CLI parsing layer and differs from the SDK's bool. Do not mix the two.
 
-### Security options (`SecurityOptions` + `AdvancedBoxOptions`)
+### Security options
 
-Security configuration is passed via the `advanced` parameter; there is **no** top-level `security=` keyword. `AdvancedBoxOptions` is only available under the `boxlite.boxlite` module.
+Pass security configuration through `advanced`. Import `AdvancedBoxOptions` from `boxlite`.
 
 ```python
 from boxlite import BoxOptions, SecurityOptions
@@ -619,19 +636,6 @@ Fix: use the bool `read_only` for the third element (`True` = read-only / `False
 
 ```python
 BoxOptions(volumes=[("/host", "/mnt", True)])   # read-only
-```
-
-### `AttributeError: module 'boxlite' has no attribute 'AdvancedBoxOptions'`
-
-`AdvancedBoxOptions` lives in the `boxlite.boxlite` submodule, not the top level — see [Inject secrets and harden a box](/manage-sandbox/secrets-and-security#troubleshooting).
-
-```python
-# Wrong
-import boxlite
-boxlite.AdvancedBoxOptions(...)   # AttributeError
-
-# Correct
-from boxlite import AdvancedBoxOptions
 ```
 
 ### `AttributeError: ... 'security'` (passing security= at the top level)

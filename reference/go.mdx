@@ -89,6 +89,26 @@ go run github.com/boxlite-ai/boxlite/sdks/go/cmd/setup
 | `ResizeTTY` | `func(ctx, rows, cols int) error` | Resize an allocated pseudo-terminal |
 | `Close` | `func() error` | Release the execution handle |
 
+### Mounts and live executions
+
+Call `box.Mount()` for [runtime mounts](/manage-sandbox/volumes) and `box.Executions()` for [execution recovery](/agent-tools/execution-recovery). Check the returned error before using a result.
+
+| Call | Result | Purpose |
+|---|---|---|
+| `box.Mount().Add(ctx, options)` | `(MountInfo, error)` | Pass `MountOptions` with `Source`, `Target` and `ReadOnly` for a host directory. |
+| `box.Mount().List(ctx)` | `([]MountInfo, error)` | List mounted and configured paths. |
+| `box.Mount().Get(ctx, target)` | `(*MountInfo, error)` | Returns `nil, nil` for an absent target. |
+| `box.Mount().Remove(ctx, target)` | `error` | Remove by guest path. |
+| `box.Executions().List(ctx)` | `([]ExecutionInfo, error)` | Discover live execution IDs. |
+| `box.Executions().Get(ctx, id)` | `(*Execution, error)` | Control a session without reading output. |
+| `box.Executions().Attach(ctx, id, opts)` | `(*Execution, error)` | Connect streams using `*ExecutionOptions`. |
+
+Call `Close()` on each recovered `*Execution` when finished.
+
+### Resource targets
+
+`box.Resize(ctx, boxlite.ResizeOptions{})` returns `(BoxResources, error)` without changing the box. To [resize a Native box](/manage-sandbox/vmm), set `CPUs` (`*float64`), `MemoryMiB` (`*uint32`) or `DiskSizeGB` (`*uint64`) to absolute targets.
+
 ### Functional options (`BoxOption`)
 
 | Option | Signature | Notes |
@@ -99,8 +119,9 @@ go run github.com/boxlite-ai/boxlite/sdks/go/cmd/setup
 | `WithDiskSize` | `func(int) BoxOption` | GB |
 | `WithRootfsPath` | `func(string) BoxOption` | Use a prepared rootfs instead of an image |
 | `WithEnv` | `func(key, value string) BoxOption` | **One pair per call** — call it once per variable, unlike `ExecutionOptions.Env`'s map |
-| `WithVolume` | `func(hostPath, guestPath string) BoxOption` | Read-write mount |
-| `WithVolumeReadOnly` | `func(hostPath, guestPath string) BoxOption` | Read-only mount — a **separate option**, not a boolean flag on `WithVolume` |
+| `WithBindMount` | `func(hostPath, guestPath string) BoxOption` | Read-write host directory |
+| `WithBindMountReadOnly` | `func(hostPath, guestPath string) BoxOption` | Read-only host directory |
+| `WithAdvancedOptions` | `func(*AdvancedBoxOptions) BoxOption` | [Select the VMM](/manage-sandbox/vmm) with `adv.SetVmm(boxlite.VmmNative)` or `adv.SetVmm(boxlite.VmmLibkrun)` before creation. |
 | `WithPort` | `func(PortSpec) BoxOption` | Forward a port |
 | `WithWorkDir` | `func(string) BoxOption` | Working directory |
 | `WithEntrypoint` / `WithCmd` | `func(...string) BoxOption` | Override the image's entrypoint/cmd |
