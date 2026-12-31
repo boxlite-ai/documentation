@@ -412,11 +412,11 @@ Use the `mount` property for [runtime mounts](/manage-sandbox/volumes) and call 
 
 | Operation | Resolved value | Purpose |
 |---|---|---|
-| `box.mount.add({ source, target, readOnly: true })` | `JsMountInfo` | Mount a host directory read-only. |
-| `box.mount.list()` | `JsMountInfo[]` | Inspect guest paths and mount states. |
-| `box.mount.get(target)` | `JsMountInfo` or `null` | Look up one guest path. |
+| `box.mount.add({ source, target, readOnly: true })` | `MountInfo` | Mount a host directory read-only. |
+| `box.mount.list()` | `MountInfo[]` | Inspect guest paths and mount states. |
+| `box.mount.get(target)` | `MountInfo` or `null` | Look up one guest path. |
 | `box.mount.remove(target)` | `void` | Remove that mount. |
-| `box.executions().list()` | `JsExecutionInfo[]` | Discover live execution IDs. |
+| `box.executions().list()` | `ExecutionInfo[]` | Discover live execution IDs. |
 | `box.executions().get(id)` | `JsExecution` | Control a session without claiming its output. |
 | `box.executions().attach(id, stdin?)` | `JsExecution` | Read live output. Pass `false` to leave stdin alone. |
 

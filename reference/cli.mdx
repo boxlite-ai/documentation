@@ -142,7 +142,7 @@ Source: the `GlobalFlags` group in `src/cli/src/cli.rs`.
 
 ### `boxlite context`
 
-Choose which local or remote target the other commands use (`src/cli/src/contexts.rs`). A **context** is a named credential entry written by `boxlite auth login`; the current one is saved in `cli.toml` beside `credentials.toml`.
+A **context** selects a local or remote runtime by name. `boxlite context use` saves your choice in `cli.toml`. `boxlite auth login` stores credentials in `credentials.toml`.
 
 ```text
 boxlite context use <NAME>
@@ -152,17 +152,21 @@ boxlite context show
 
 | Subcommand | Description |
 |---|---|
-| `use <NAME>` | Make `NAME` the current context. The name must already exist, or be the built-in `default` |
-| `ls` (alias `list`) | List saved contexts; `-q` prints names only |
-| `show` | Print the current context name |
+| `use <NAME>` | Select a saved login or either built-in context, `default` or `embedded`. Both built-ins work without a login. |
+| `ls` (alias `list`) | List contexts and endpoints. `*` marks the active context. Use `-q` for names only. |
+| `show` | Print the effective context name. |
 
 ```bash
 boxlite context ls
 boxlite context show
-boxlite --context embedded list   # use the local runtime for this command
+boxlite --context embedded list   # select embedded for this command only
 ```
 
-`--context <NAME>` overrides the saved current context for one invocation without changing it. The built-in `embedded` context is reserved for the embedded runtime.
+Use `boxlite context use embedded` to save the selection. `--context <NAME>` overrides the saved choice for one invocation.
+
+<Warning>
+Check the **ENDPOINT** column before assuming `embedded` is local. If a login named `embedded` predates the reserved name, the CLI warns and keeps routing commands to that server. Save the login under another name and sign out of the old `embedded` login before using it locally.
+</Warning>
 
 No SDK equivalent. SDKs select the target when they build the runtime handle.
 
@@ -427,13 +431,19 @@ boxlite ssh <BOX> --proxy
 
 | Flag | Description |
 |---|---|
-| `--install-ssh-config` | Write an SSH config alias for the box, so plain `ssh <BOX>` works later. `--alias` renames it; `--overwrite` replaces an existing entry |
+| `--install-ssh-config` | Install an OpenSSH alias for the box. `--alias` sets the name. `--overwrite` can replace only a BoxLite-managed alias. |
 | `--status` / `--enable` / `--disable` | Print or change guest SSH state as JSON |
 | `--tunnel [--listen ADDRESS]` | Forward a local listener to guest SSH and keep it open. `--listen` defaults to `127.0.0.1:0` |
-| `--configure` | Install your own SSH configuration. Pass `--ssh-config FILE` (JSON), or `--host-key FILE` with `--login NAME` and `--authorized-key FILE` |
+| `--configure` | Replace the complete guest SSH configuration and enable SSH. Pass `--ssh-config FILE` (JSON), or `--host-key FILE` with `--login NAME` and `--authorized-key FILE`. |
 | `--proxy` | Serve as an OpenSSH `ProxyCommand` on stdin/stdout |
 
-The operation flags are mutually exclusive. `--configure` refuses a box whose host key no longer matches the CLI-managed one.
+The operation flags are mutually exclusive.
+
+<Warning>
+Every successful `--configure` disconnects existing SSH clients. Include all accounts and keys you want to keep. This operation does not check the previous host key against the CLI-managed identity.
+</Warning>
+
+For `boxlite ssh <BOX>` and `--install-ssh-config`, the CLI checks the guest host key against its managed identity. A mismatch stops the login or alias installation.
 
 ```bash
 boxlite ssh mybox                       # first run generates keys, enables SSH, and logs in
