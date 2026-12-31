@@ -95,6 +95,7 @@
 - [Host your personal agent on BoxLite Cloud](/cloud/agent-runtime.md): Deploy Hermes as your cloud agent, give it tasks over HTTPS, and keep its workspace between requests.
 - [Give your agent a Cloud code interpreter](/cloud/code-interpreter.md): Let a model generate Python, execute it in a temporary Cloud box, return the result to the model, and clean up.
 - [API keys and authentication](/cloud/api-keys.md): Create a BoxLite Cloud API key, hand it to the SDK, CLI, or curl through the environment, and rotate it without downtime.
+- [Review audit logs](/cloud/audit-logs.md): Inspect organization and box lifecycle events, filter by resource or action, and view event details in the BoxLite Cloud Dashboard.
 
 ### MCP
 - [MCP server](/cloud/mcp.md): Connect your coding agent to BoxLite Cloud to manage boxes, run commands, and transfer files over MCP.
