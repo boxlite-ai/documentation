@@ -3,7 +3,7 @@ title: "Volumes and mounts"
 description: "Mount a host directory into the sandbox so both sides read and write the same files."
 ---
 
-A file written inside the sandbox appears on the host immediately, and the reverse. Use it to feed in a dataset or repository, to mount weights and configuration read-only, or to keep results after a box is destroyed. The host path must be **absolute and already exist**.
+A file written inside the sandbox appears on the host immediately, and the reverse. Use it to feed in a dataset or repository, to mount weights and configuration read-only, or to keep results after a box is destroyed. The host path must be **absolute and already exist**. To change mounts after creation, see [Runtime mounts on a running box](#runtime-mounts-on-a-running-box).
 
 
 ## Quick Example
@@ -189,6 +189,162 @@ In Node, a `volumes` element is an object:
 
 ---
 
+## Runtime mounts on a running box
+
+You can make a dataset available to a running box without restarting it. A stopped box saves the change for its next start. Mount operations never start a box.
+
+<Note>
+Use the [Native VMM](/manage-sandbox/vmm) on Linux x86_64 and a container without `CAP_SYS_ADMIN`. These examples use a local directory on the runtime host.
+</Note>
+
+### Add, verify and remove a directory
+
+Create a sample directory on the host. The last two commands start a disposable box and check that it can execute commands before you mount the directory.
+
+```bash
+datasets=$(mktemp -d)
+printf 'sample\n' > "$datasets/marker.txt"
+boxlite run -d --vmm native --name my-box alpine:latest sleep 600
+boxlite exec my-box -- true
+```
+
+Choose one example. The SDK snippets take a handle to the running box and the absolute path printed by `echo "$datasets"`. Use an unused guest path such as `/data`.
+
+<CodeGroup>
+```bash CLI
+boxlite mount add my-box --type bind --source "$datasets" --target /data --read-only
+boxlite mount ls my-box
+boxlite exec my-box -- cat /data/marker.txt
+boxlite mount rm my-box --target /data
+boxlite mount inspect my-box --target /data --format json
+```
+
+```python Python
+from boxlite import MountOptions
+
+async def share_dataset(box, source):
+    mount = box.mount
+    added = await mount.add(MountOptions(source=source, target="/data", read_only=True))
+    try:
+        print(added.state)
+        for item in await mount.list():
+            print(item.target, item.read_only)
+    finally:
+        await mount.remove("/data")
+    print(await mount.get("/data"))  # None
+```
+
+```javascript Node.js
+async function shareDataset(box, source) {
+  const mount = box.mount;
+  const added = await mount.add({ source, target: "/data", readOnly: true });
+  try {
+    console.log(added.state);
+    for (const item of await mount.list()) console.log(item.target, item.readOnly);
+  } finally {
+    await mount.remove("/data");
+  }
+  console.log(await mount.get("/data")); // null
+}
+```
+
+```go Go
+// Import context, fmt and github.com/boxlite-ai/boxlite/sdks/go as boxlite.
+func shareDataset(ctx context.Context, box *boxlite.Box, source string) error {
+    mount := box.Mount()
+    added, err := mount.Add(ctx, boxlite.MountOptions{
+        Source: source, Target: "/data", ReadOnly: true,
+    })
+    if err != nil { return err }
+    fmt.Println(added.State)
+    items, listErr := mount.List(ctx)
+    for _, item := range items { fmt.Println(item.Target, item.ReadOnly) }
+    if err := mount.Remove(ctx, "/data"); err != nil { return err }
+    if listErr != nil { return listErr }
+    item, err := mount.Get(ctx, "/data")
+    if err != nil { return err }
+    if item != nil { return fmt.Errorf("mount still present at /data") }
+    return nil
+}
+```
+
+```c C
+#include <boxlite.h>
+#include <stdio.h>
+
+static void report(const char *json, const CBoxliteError *err, void *data) {
+    int *status = data;
+    *status = err && err->code != Ok ? -1 : 1;
+    if (*status == 1) puts(json ? json : "null");
+    else fprintf(stderr, "mount error %d\n", err->code);
+}
+
+// Run from the thread that owns the runtime's drain loop.
+int share_dataset(CBoxliteRuntime *rt, CBoxHandle *box, const char *source) {
+    CBoxliteError error = {0};
+    int failed = 0;
+    for (int step = 0; step < 4; ++step) {
+        int status = 0;
+        enum BoxliteErrorCode rc;
+        if (step == 0)
+            rc = boxlite_box_mount_add(box, source, "/data", true, report, &status, &error);
+        else if (step == 1)
+            rc = boxlite_box_mount_list(box, report, &status, &error);
+        else if (step == 2)
+            rc = boxlite_box_mount_remove(box, "/data", report, &status, &error);
+        else
+            rc = boxlite_box_mount_get(box, "/data", report, &status, &error);
+        if (rc != Ok) {
+            boxlite_error_free(&error);
+            return -1;
+        }
+        while (!status) {
+            if (boxlite_runtime_drain(rt, -1, &error) < 0) {
+                boxlite_error_free(&error);
+                return -1;
+            }
+        }
+        if (status < 0 && step != 1) return -1;
+        if (status < 0) failed = 1;
+    }
+    return failed ? -1 : 0;
+}
+```
+</CodeGroup>
+
+The CLI prints `sample` from inside the box. After removal, `inspect --format json` prints `null`. The host file stays in place. Stop the disposable box with `boxlite stop my-box` when finished.
+
+To use a managed volume, select `--type volume --source <VOLUME_NAME>` instead of a host directory. Use `--sub-path` to deliver an existing relative directory. In the SDKs, set exactly one of `source` and `managed_volume` (`managedVolume` in Node.js, `ManagedVolume` in Go). In C use `boxlite_box_mount_add_managed_volume`.
+
+### Lifecycle and state
+
+| Box state | `add` | `remove` |
+|---|---|---|
+| **Running** | Mounts after guest confirmation; answers `mounted` | Detaches lazily; open files inside the box stay usable |
+| **Configured, Stopped, Failed** | Saves the declaration; answers `configured`. Delivered at the next start | Drops the declaration; later starts do not deliver it |
+| **Paused** | `InvalidStateError`; mounts stay in place until the box resumes or stops | Same |
+| **Stopping** | `InvalidStateError`: "Cannot change mounts of box … while it is Stopping" | Same |
+
+`list` and `get` read the store and work in every state. They also include mounts passed as `volumes` at creation.
+
+`state` is the last committed progress:
+
+| State | Meaning | Action |
+|---|---|---|
+| `configured` | Saved for the next start | None; start the box to deliver it |
+| `preparing` | Delivery in progress in the current VM run | Poll `get` |
+| `mounted` | The guest confirmed the mount; visible at `target` | None |
+| `detaching` | Removal is incomplete | Call `remove` again to finish it |
+
+### Constraints
+
+- Use an existing absolute host directory. Its final component cannot be a symbolic link. Keep it available across starts or remove the declaration while the box is stopped.
+- Choose a free absolute guest path below `/`. Avoid `..` and the reserved trees `/dev`, `/proc`, `/sys` and `/tmp`.
+- Keep source directories disjoint. Remove nested mounts before removing their parent.
+- Give a managed volume a single target in the box. A subpath must be relative and cannot contain `.` or `..` components.
+
+---
+
 ## Moving files without a mount
 
 A mount is the right tool when the host and the sandbox need to share a directory for the whole session. For a one-off transfer — ship in a script, pull back a result — copy the file directly. This also works when the target is a read-only mount or a tmpfs path, where writing from inside the box would not reach the host.
@@ -323,6 +479,21 @@ To allow writes, make the mount read-write (`read_only=False`, or omit the third
 ### The host directory does not exist / the path is relative
 
 When the mount point shows no content, or startup reports a path-related error, first confirm that the host path **exists and is absolute**. Relative paths are not resolved to the directory you expect. In Python, normalize with `os.path.abspath(...)` before passing the path.
+
+### A mount operation fails with `UnsupportedError`
+
+Two causes, both stated in the message:
+
+- `runtime directory mounts need the native VMM; box … runs …`: the box runs on the libkrun engine. Runtime mounts need Linux x86_64 with the native VMM.
+- `runtime directory mounts need a container without CAP_SYS_ADMIN`: the box was created with `CAP_SYS_ADMIN` added. Recreate it without that capability.
+
+### `remove` fails with "has no committed identity in this VM run"
+
+A declaration has no live mount in the current run. Stop the box and call `remove` again; it then drops the declaration.
+
+### `remove` fails with "removal is unconfirmed"
+
+The detach did not complete and the record stays listed as `detaching`. Call `remove` again on the same path to finish it.
 
 ### The sandbox fails to start (no virtualization)
 
