@@ -6,7 +6,7 @@ description: "Create, configure, and reclaim boxes — the type, the lifecycle, 
 
 Two objects, and everything here is one of them. The **runtime** creates, finds, and reclaims boxes. A **box** is one microVM you run things in.
 
-A box you create is yours until you remove it, and every configuration choice below is made at creation time.
+Choose a VMM when you create a local box. With Native, you can also change resource allocations and mount directories while the box runs.
 
 ## In this section
 
@@ -19,6 +19,9 @@ A box you create is yours until you remove it, and every configuration choice be
   </Card>
   <Card title="Compute resources" icon="microchip" href="/manage-sandbox/compute-resources">
     CPU, memory, and disk, so a workload is neither starved nor wasteful.
+  </Card>
+  <Card title="VMM selection and resize" icon="layer-group" href="/manage-sandbox/vmm">
+    Pick libkrun or Native, verify the engine, and resize CPU, memory, and disk online.
   </Card>
   <Card title="Environment" icon="terminal" href="/manage-sandbox/environment">
     Variables, run user, and working directory inside the box.
@@ -44,6 +47,7 @@ A box you create is yours until you remove it, and every configuration choice be
 | Which box type do I need? | [sandbox types](/manage-sandbox/sandbox-types) |
 | What happens when my program exits? | [lifecycle](/manage-sandbox/lifecycle) |
 | How much CPU and memory should I give it? | [compute resources](/manage-sandbox/compute-resources) |
+| Which VMM runs my box, and can I resize it while it runs? | [VMM selection and resize](/manage-sandbox/vmm) |
 | How do I get a file in or out? | [volumes](/manage-sandbox/volumes) |
 | How do I reach a server running inside? | [network access](/manage-sandbox/network-access) |
 | How do I pass an API key without leaking it? | [secrets and security](/manage-sandbox/secrets-and-security) |
