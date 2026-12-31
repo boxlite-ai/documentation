@@ -186,6 +186,10 @@ if __name__ == "__main__":
 
 > Naming reminder: the wrapper-layer `SimpleBox.exec` uses `timeout` (float); the lower-level native `Box.exec` uses `timeout_secs` (see the streaming example above); `CodeBox.run` uses `timeout` (int).
 
+### Pick up a command after a disconnect
+
+If you lose a client connection during a long build, [find the running command](/agent-tools/execution-recovery) before starting another one. You can reattach to its output or stop it by execution ID.
+
 ---
 
 ### Harden the box for untrusted code
@@ -397,6 +401,7 @@ main();
 ## Related pages
 
 - [Agent Tools overview](/agent-tools)
+- [Recover and control live executions](/agent-tools/execution-recovery)
 - [Runtime / lifecycle for running commands](/manage-sandbox/lifecycle)
 - [Custom resources / configuration (cpus / memory / env)](/manage-sandbox/environment)
 - [Secrets and security options](/manage-sandbox/secrets-and-security)

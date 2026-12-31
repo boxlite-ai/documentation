@@ -1,0 +1,170 @@
+---
+title: "Recover a running command"
+description: "Find a live execution after a disconnect, reconnect to its output, or stop it without interrupting another reader."
+---
+
+If your client loses its handle to a build, check whether the build is still running before starting another one. Use the **execution ID** returned by the box. A guest PID or a box ID cannot replace it.
+
+## Find the command and reattach
+
+Start a disposable local box and launch a separate counter with `exec -d`. The counter prints a line every second. Run the block together so you attach before it finishes. This example uses `jq`.
+
+```bash
+boxlite run -d --name worker alpine:latest sleep 300
+boxlite exec -d worker -- sh -c 'for i in $(seq 1 10); do echo "$i"; sleep 1; done'
+boxlite top worker
+id=$(boxlite top worker --format json | jq -r '.[] | select(.is_main_session == false) | .execution_id')
+boxlite attach worker "$id" --no-stdin
+```
+
+`top` lists the main `sleep` command and the counter. Only the counter has `MAIN` set to `false` in this box. On a shared box, check the command and start time before choosing an ID.
+
+You should see the counter advance. `attach` follows the live stream. Do not rely on it to replay everything printed during a disconnect.
+
+## Stop a command without reading its output
+
+A local `attach` holds the runtime lock until it exits. A second CLI process cannot use the same `BOXLITE_HOME` during that time. Wait for the counter to finish before trying this separate example.
+
+```bash
+# Only the main sleep command remains. -q prints one ID per line.
+id=$(boxlite top worker -q)
+boxlite signal worker "$id" 15
+boxlite top worker
+```
+
+If the same ID is still listed, use `boxlite kill worker "$id"` to force termination. Stopping the main command can stop the box. Remove the disposable box with `boxlite rm -f worker`.
+
+## Recover from an SDK
+
+Use a handle to the same box and runtime. The examples below assume an existing `box` and a selected execution ID from the list. They show two independent actions. **Get** returns control without claiming output. **Attach** opens streams and claims the only output reader.
+
+<CodeGroup>
+```python Python
+async def discover(box):
+    for item in await box.executions().list():
+        print(item.execution_id, item.argv, item.is_main_session)
+
+async def watch(box, execution_id):
+    reader = await box.executions().attach(execution_id, stdin=False)
+    async for line in reader.stdout():
+        print(line, end="")
+    return (await reader.wait()).exit_code
+
+async def stop(box, execution_id, force=False):
+    control = await box.executions().get(execution_id)
+    if force:
+        await control.kill()
+    else:
+        await control.signal(15)
+```
+
+```javascript Node.js
+async function discover(box) {
+  for (const item of await box.executions().list()) {
+    console.log(item.executionId, item.argv, item.isMainSession);
+  }
+}
+
+async function watch(box, id) {
+  const reader = await box.executions().attach(id, false);
+  const output = await reader.stdout();
+  for (let chunk; (chunk = await output.next()) !== null;) {
+    process.stdout.write(chunk);
+  }
+  return (await reader.wait()).exitCode;
+}
+
+async function stop(box, id, force = false) {
+  const control = await box.executions().get(id);
+  if (force) await control.kill();
+  else await control.signal(15);
+}
+```
+
+```go Go
+// Import context, fmt, os and github.com/boxlite-ai/boxlite/sdks/go as boxlite.
+func discover(ctx context.Context, box *boxlite.Box) error {
+    items, err := box.Executions().List(ctx)
+    if err != nil { return err }
+    for _, item := range items {
+        fmt.Println(item.ExecutionID, item.Argv, item.IsMainSession)
+    }
+    return nil
+}
+
+func watch(ctx context.Context, box *boxlite.Box, id string) (int, error) {
+    reader, err := box.Executions().Attach(ctx, id, &boxlite.ExecutionOptions{
+        Stdout: os.Stdout, Stderr: os.Stderr,
+    })
+    if err != nil { return 0, err }
+    defer reader.Close()
+    return reader.Wait(ctx)
+}
+
+func stop(ctx context.Context, box *boxlite.Box, id string, force bool) error {
+    control, err := box.Executions().Get(ctx, id)
+    if err != nil { return err }
+    defer control.Close()
+    if force { return control.Kill(ctx) }
+    return control.Signal(ctx, 15)
+}
+```
+
+```c C
+#include <boxlite.h>
+#include <stdio.h>
+
+static void show_ids(CExecutionInfoList *list, CBoxliteError *err, void *data) {
+    if (err && err->code != Ok) fprintf(stderr, "list failed: %d\n", err->code);
+    if (list) {
+        for (int i = 0; i < list->count; ++i)
+            printf("%s main=%d\n", list->items[i].execution_id,
+                   list->items[i].is_main_session);
+        boxlite_free_execution_info_list(list);
+    }
+}
+
+enum BoxliteErrorCode discover(CBoxHandle *box, CBoxliteError *err) {
+    return boxlite_box_executions_list(box, show_ids, NULL, err);
+}
+
+// The caller keeps the handle until completion and frees it afterwards.
+enum BoxliteErrorCode watch(CBoxHandle *box, const char *id,
+        CExecutionHandle **reader, CBoxStdoutCb output, CBoxliteError *err) {
+    enum BoxliteErrorCode rc = boxlite_box_executions_attach_read_only(box, id, reader, err);
+    if (rc != Ok) return rc;
+    return boxlite_execution_on_stdout(*reader, output, NULL, err);
+}
+
+enum BoxliteErrorCode stop(CBoxHandle *box, const char *id, bool force,
+        CExecutionHandle **control, CExecutionSignalCb done, CBoxliteError *err) {
+    enum BoxliteErrorCode rc = boxlite_box_executions_get(box, id, control, err);
+    if (rc != Ok) return rc;
+    if (force) return boxlite_execution_kill(*control, done, NULL, err);
+    return boxlite_execution_signal(*control, 15, done, NULL, err);
+}
+```
+</CodeGroup>
+
+For C, initialize the handle pointers to `NULL`. Check each return code, register `boxlite_execution_wait` on a successful reader and [drain the runtime](/reference/c#the-post-and-drain-model-in-detail) for callbacks. Release each acquired handle with `boxlite_execution_free`, including on registration failure.
+
+The examples watch stdout from the counter. For commands that also write to stderr, consume both streams concurrently. Check the exit status returned by `wait`.
+
+## Reopen a Dashboard terminal
+
+1. Open **Boxes**, select a running box and open **Terminal**. Run `export SESSION_MARKER=first`.
+2. After a connection loss, click **Reconnect**. You can also close the terminal and open it again.
+3. Run `echo "${SESSION_MARKER:-fresh}"`. The new shell prints `fresh` because shell variables belong to the previous process.
+
+**Reconnect starts a fresh shell.** To follow an existing command, use `top` and `attach` against the same box while that execution is still live. Closing the Dashboard terminal requests termination of its shell.
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| The list is empty | Check the box state. Listing never starts a stopped box. Finished commands leave the live list. |
+| The box is paused | Resume the box before listing executions. |
+| Another reader is attached | Release the reader before reattaching. Use `get` for control while another client reads. |
+| A command exits when the observer disconnects | Closing a writable attachment can send EOF. Use `--no-stdin`, Python `stdin=False`, Node.js `false` or C `boxlite_box_executions_attach_read_only`. Go `Attach` opens stdin. |
+
+See the [CLI reference](/reference/cli) for command options and [interactive shell guide](/agent-tools/pseudo-terminal) for PTY input.
