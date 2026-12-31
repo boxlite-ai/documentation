@@ -356,19 +356,18 @@ boxlite checkpoint create worker --name worker-clean --wait
 # 8f1c2a34-…
 boxlite checkpoint ls --format json
 boxlite checkpoint get worker-clean
-boxlite checkpoint delete worker-clean -f
-# Restore into a new box
 boxlite create --name worker-2 --checkpoint worker-clean
+boxlite checkpoint delete worker-clean -f
 ```
 
 | Command | Python | Node | Go | C |
 |---|---|---|---|---|
-| `boxlite checkpoint create worker --name worker-clean` | `await rt.checkpoints.create("worker", "worker-clean")` | `await rt.checkpoints().create("worker", "worker-clean")` | `rt.Checkpoints().Create(ctx, "worker", "worker-clean")` | `boxlite_checkpoint_create`; `boxlite_checkpoint_create_with_options` for `--kind` |
-| `boxlite checkpoint ls` | `await rt.checkpoints.list()` | `await rt.checkpoints().list()` | `rt.Checkpoints().List(ctx)` | `boxlite_checkpoint_list` |
-| `boxlite checkpoint get worker-clean` | `await rt.checkpoints.get("worker-clean")` | `await rt.checkpoints().get("worker-clean")` | `rt.Checkpoints().Get(ctx, "worker-clean")` | `boxlite_checkpoint_get` |
-| `boxlite checkpoint delete worker-clean -f` | `await rt.checkpoints.remove("worker-clean", True)` | `await rt.checkpoints().remove("worker-clean", true)` | `rt.Checkpoints().Remove(ctx, "worker-clean", true)` | `boxlite_checkpoint_remove` |
+| `boxlite checkpoint create worker --name worker-clean` | `await rt.checkpoints.create("worker", "worker-clean")` | `await rt.checkpoints.create("worker", "worker-clean")` | `rt.Checkpoints().Create(ctx, "worker", "worker-clean")` | `boxlite_checkpoint_create`; `boxlite_checkpoint_create_with_options` for `--kind` |
+| `boxlite checkpoint ls` | `await rt.checkpoints.list()` | `await rt.checkpoints.list()` | `rt.Checkpoints().List(ctx)` | `boxlite_checkpoint_list` |
+| `boxlite checkpoint get worker-clean` | `await rt.checkpoints.get("worker-clean")` | `await rt.checkpoints.get("worker-clean")` | `rt.Checkpoints().Get(ctx, "worker-clean")` | `boxlite_checkpoint_get` |
+| `boxlite checkpoint delete worker-clean -f` | `await rt.checkpoints.remove("worker-clean", True)` | `await rt.checkpoints.remove("worker-clean", true)` | `rt.Checkpoints().Remove(ctx, "worker-clean", true)` | `boxlite_checkpoint_remove` |
 
-Go `Create` captures a disk checkpoint only. `--wait` has no SDK equivalent: poll `get` until `state` is `ready`. See [Snapshots](/manage-sandbox/snapshots).
+Go `Create` captures a disk checkpoint. Use `CreateWithOptions` to select a kind. For `--wait` behavior, poll `get` until the checkpoint is ready or failed. See [Cloud checkpoints](/cloud/checkpoints).
 
 ---
 
