@@ -1,0 +1,66 @@
+---
+title: "Review audit logs"
+sidebarTitle: "Audit logs"
+description: "Inspect organization and box lifecycle events, filter by resource or action, and view event details in the BoxLite Cloud Dashboard."
+---
+
+Use audit logs to see who created, started, stopped, or deleted boxes, managed API keys or volumes, or changed organization access.
+
+Viewing audit logs requires the `read:audit_logs` organization permission (**View audit logs**). Audit logs are available in the [Dashboard](https://app.boxlite.ai) only; they are not exposed in the BoxLite CLI, SDKs, or public Box REST API.
+
+## Open audit logs
+
+You can open audit logs at two scopes in the [Dashboard](https://app.boxlite.ai):
+
+1. **Organization events**: Select your organization and open **Management → Audit**. This lists all console-visible events across the organization, newest first.
+2. **Single-box events**: Open a box's full page and select its **Audit** tab. This limits the list to that box and hides the **Target** column.
+
+Members without the `read:audit_logs` permission do not see **Audit** in the sidebar or on a box page. Opening either URL directly prompts you to ask an organization administrator for access.
+
+## Events shown in the Dashboard
+
+The Dashboard shows organization-level lifecycle and access events:
+
+| Resource | Actions |
+| --- | --- |
+| **Box** | Created, Started, Stopped, Deleted |
+| **API key** | Created, Deleted |
+| **Volume** | Created, Deleted |
+| **Invitation** | Invited, Revoked |
+| **Member** | Removed, Changed role |
+
+High-volume box activity — such as command execution, file transfer, SSH sessions, and tunnels — is excluded from the console Audit view so lifecycle and access changes remain easy to scan.
+
+Box stop and delete events record the box's resolved ID even when the request addressed the box by name. Targets appear as plain text rather than links so a deleted box's history remains readable by ID after its page is gone.
+
+## Filter events
+
+On **Management → Audit**, filters narrow left to right:
+
+1. **Date range**: Pick a quick range (from 5 minutes up to 1 year) or set a custom start and end date and time.
+2. **Resource type**: Choose **All resources** or one type (**Box**, **API key**, **Volume**, **Invitation**, or **Member**).
+3. **Action**: After selecting a resource type, choose **All actions** or one action for that type.
+4. **Resource ID or API key name**: Enter a resource ID, or an API key name when filtering **API key** events.
+
+Changing **Resource type** clears the selected action and identifier filter. API key names are unique per user within an organization rather than organization-wide, so filtering by an API key name can combine events from different members' keys.
+
+On a single box's **Audit** tab, the resource type and box ID are fixed, leaving only the date range and **Action** filter. Select **Refresh** to load new events on either view.
+
+## Read rows and inspect event details
+
+Each page displays 25 events, newest first:
+
+| Column | What it shows |
+| --- | --- |
+| **Time** | Relative time and local timestamp. |
+| **Actor** | The actor's email address, or actor ID when email is unavailable. |
+| **Action** | The action label, such as **Created** or **Changed role**. |
+| **Target** | Resource type and ID (or API key name). Hidden on a box's **Audit** tab. |
+| **Result** | **Succeeded**, **Failed**, or **Unknown** when a request is still running or ended without a recorded status. |
+
+Select any row or **View details** to open the details panel:
+
+- **Summary fields**: **Time**, **Actor**, **Source**, **IP address**, **User agent** (when recorded), **Target**, copyable **Target ID** (labeled **API key name** for API key events), **Result**, **Error** (for failed requests), and copyable **Event ID**.
+- **Details**: Recorded request fields when present, such as CPUs, Memory (MiB), Disk (GB), Auto-stop (s), Auto-delete (s), Environment variables, Assigned roles, Expires, and Permissions. Secret values are masked and environment variables show key names only. Empty permission or assigned-role lists appear as **None**, and API key creation without an explicit `permissions` field appears as **Default** when request metadata is recorded.
+
+Direct jumps to pages beyond the 10,000-event offset window are disabled; use sequential paging to browse past that boundary.
