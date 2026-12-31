@@ -9,6 +9,7 @@ Under the hood it allocates a PTY for the command and forwards your local stdin,
 > `InteractiveBox` — the wrapper that handles raw mode and bidirectional forwarding for you — ships in the Python and Node SDKs. PTY itself works from every SDK: call `exec(..., tty=True)` to get an `Execution` and forward stdin/stdout yourself (see "Lower-level PTY" at the end).
 
 - **You must run this in a real terminal.** Interactive forwarding is enabled only when stdin is a TTY; in CI, pipes, Jupyter, or an IDE's "Run" button, stdin is usually not a TTY, so keyboard forwarding is disabled automatically (see the `tty` parameter under [Parameters and Returns](#parameters-and-returns)).
+- **The shell dies with the wrapper.** `InteractiveBox` owns its box and stops it on exit. For a shell in a box that stays running, see [Recover a running command](/agent-tools/execution-recovery).
 
 ---
 

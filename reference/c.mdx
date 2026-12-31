@@ -699,6 +699,35 @@ boxlite_advanced_options_free(adv);
 
 ---
 
+## Select a VMM
+
+Create `CAdvancedBoxOptions` with `boxlite_advanced_options_new`. Call `boxlite_advanced_options_set_vmm(advanced, "native", &error)` or pass `"libkrun"`. Check both return codes. An invalid name returns `InvalidArgument` and preserves the previous selection.
+
+Apply the options with `boxlite_options_set_advanced(opts, advanced)` before creating the box. Release the advanced options with `boxlite_advanced_options_free`. See [VMM selection](/manage-sandbox/vmm).
+
+Use `boxlite_box_resize(box, options_json, callback, data, &error)` to query resources with `NULL` or request absolute targets such as `{"memory_mib":1024}`. The other keys are `cpus` and `disk_size_gb`. Drain the runtime to receive the resulting resource JSON through `CBoxResizeCb`.
+
+## Runtime mounts and execution recovery
+
+Use a `CBoxHandle *` for these calls. For [mount operations](/manage-sandbox/volumes), check the submission result and drain the runtime to receive the `CBoxMountCb` callback. Copy any JSON you need before returning from the callback.
+
+| Function | Callback JSON on success |
+|---|---|
+| `boxlite_box_mount_add` | Mount information for a host directory, including `target` and `state`. |
+| `boxlite_box_mount_list` | Array of mounts, including those saved for the next start. |
+| `boxlite_box_mount_get` | Mount at the guest path, or JSON `null` if absent. |
+| `boxlite_box_mount_remove` | JSON `null` after removing the target. |
+
+For [live executions](/agent-tools/execution-recovery), `boxlite_box_executions_list` delivers an owned list to `CExecutionInfoListCb`. Copy the ID you need before calling `boxlite_free_execution_info_list`.
+
+| Function | Access to the selected execution |
+|---|---|
+| `boxlite_box_executions_get` | Control only. Use `boxlite_execution_signal` or `boxlite_execution_kill` without taking the output reader. |
+| `boxlite_box_executions_attach` | Live output and stdin. Closing stdin can deliver EOF to the process. |
+| `boxlite_box_executions_attach_read_only` | Live output without opening stdin. |
+
+These three calls return a `CExecutionHandle *` through an output parameter on success. Release it with `boxlite_execution_free`.
+
 ## stdin, signals, and PTY (interactive execution)
 
 The `ExecutionHandle` returned by `boxlite_box_exec` supports bidirectional interaction:

@@ -67,12 +67,23 @@ Global options may appear **before or after** the subcommand and apply to all co
 |---|---|---|
 | `run` | — | Create a sandbox and run a command immediately |
 | `exec` | — | Run a command in an **already running** sandbox |
-| `create` | — | Create a sandbox only (no command), print the box ID |
+| `create` | — | Configure a sandbox without starting it and print the box ID |
 | `list` | `ls`, `ps` | List sandboxes |
 | `rm` | — | Remove one or more sandboxes |
 | `start` | — | Start one or more stopped sandboxes |
 | `stop` | — | Stop one or more running sandboxes |
 | `restart` | — | Restart one or more sandboxes |
+| `resize` | — | Resize CPU, memory, or root disk of a running sandbox, or query its resources |
+| `top` | — | List live guest executions in a sandbox |
+| `attach` | — | Reattach to a guest execution by ID |
+| `kill` | — | Kill a guest execution by ID |
+| `signal` | — | Send a Unix signal to a guest execution by ID |
+| `checkpoint` | — | Create, list, inspect, and delete checkpoints on a REST server |
+| `mount` | — | Add, list, inspect, and remove mounts on a running sandbox |
+| `ssh` | — | Configure guest SSH and log in with the system OpenSSH client |
+| `domain` | — | Bind, list, and unbind the organization's domains on a REST server |
+| `context` | — | Switch, list, and show the saved local or remote target |
+| `api` | — | Send an authenticated HTTP request to the selected organization |
 | `pull` | — | Pull an image from a registry |
 | `images` | — | List local images |
 | `inspect` | — | Inspect one or more sandboxes in detail |
@@ -86,7 +97,7 @@ Global options may appear **before or after** the subcommand and apply to all co
 | `auth` | — | Authenticate with a remote BoxLite service (login/logout/status/whoami) |
 | `completion` | — | Generate shell completion scripts (hidden in help) |
 
-> Source: the `Commands` enum in `src/cli/src/cli.rs`. The `Commands` enum is marked `#[non_exhaustive]`, so new commands may be added in the future.
+Run `boxlite <COMMAND> --help` for the options available in your installation.
 
 ---
 
@@ -101,16 +112,16 @@ Source: the `GlobalFlags` group in `src/cli/src/cli.rs`.
 | `--registry <REGISTRY>` | — | repeatable | Specify an image registry (may appear multiple times); takes priority over the config file |
 | `--config <FILE>` | — | path | Path to a JSON config file (with `image_registries` and other runtime options) |
 | `--url <URL>` | `BOXLITE_REST_URL` | URL | Connect to a remote BoxLite REST service instead of the local runtime |
-| `--profile <NAME>` | `BOXLITE_PROFILE` | string | Named credential profile in `~/.boxlite/credentials.toml`, default `default` |
+| `--context <NAME>` (alias `--profile`) | `BOXLITE_CONTEXT` | string | Use a saved context for this invocation instead of the current one; default `default`. See [`boxlite context`](#boxlite-context) |
 | `--path-prefix <P>` | `BOXLITE_REST_PATH_PREFIX` | string | Route slot in the REST URL path (`/v1/<prefix>/boxes/...`), for multi-tenant setups |
 
 ### Local vs. remote selection logic
 
 `boxlite` connects to a remote service when REST configuration is present, otherwise it uses the local runtime (`GlobalFlags::create_runtime()`, cli.rs:229-245):
 
-- **URL**: `--url` / `BOXLITE_REST_URL` > the stored profile's URL. If either is present, it uses the remote `BoxliteRuntime::rest`.
-- **Bearer credential**: `BOXLITE_API_KEY` > the profile's bearer. `BOXLITE_API_KEY` **overrides only the bearer**, not the profile's url/path_prefix.
-- **Route slot**: `--path-prefix` / `BOXLITE_REST_PATH_PREFIX` > the profile's path_prefix.
+- **URL**: `--url` / `BOXLITE_REST_URL` > the stored context's URL. If either is present, it uses the remote `BoxliteRuntime::rest`.
+- **Bearer credential**: `BOXLITE_API_KEY` > the context's bearer. `BOXLITE_API_KEY` **overrides only the bearer**, not the context's url/path_prefix.
+- **Route slot**: `--path-prefix` / `BOXLITE_REST_PATH_PREFIX` > the context's path_prefix.
 - If none of these yields a URL -> local runtime.
 
 ### Related environment variables
@@ -119,7 +130,7 @@ Source: the `GlobalFlags` group in `src/cli/src/cli.rs`.
 |---|---|---|
 | `BOXLITE_HOME` | `--home` | Home directory |
 | `BOXLITE_REST_URL` | `--url` | Remote service URL |
-| `BOXLITE_PROFILE` | `--profile` | Credential profile name |
+| `BOXLITE_CONTEXT` | `--context` | Context name |
 | `BOXLITE_REST_PATH_PREFIX` | `--path-prefix` | Route slot |
 | `BOXLITE_API_KEY` | — | Remote auth bearer (overrides only the bearer) |
 | `BOXLITE_SECURITY` | `--security` | Sandbox security switch (`enable`/`disable`) |
@@ -128,6 +139,42 @@ Source: the `GlobalFlags` group in `src/cli/src/cli.rs`.
 ---
 
 ## Subcommands (parameters and returns)
+
+### `boxlite context`
+
+A **context** selects a local or remote runtime by name. `boxlite context use` saves your choice in `cli.toml`. `boxlite auth login` stores credentials in `credentials.toml`.
+
+```text
+boxlite context use <NAME>
+boxlite context ls [-q]      # alias: list
+boxlite context show
+```
+
+| Subcommand | Description |
+|---|---|
+| `use <NAME>` | Select a saved login or either built-in context, `default` or `embedded`. Both built-ins work without a login. |
+| `ls` (alias `list`) | List contexts and endpoints. `*` marks the active context. Use `-q` for names only. |
+| `show` | Print the effective context name. |
+
+```bash
+boxlite context ls
+boxlite context show
+boxlite --context embedded list   # select embedded for this command only
+```
+
+Use `boxlite context use embedded` to save the selection. `--context <NAME>` overrides the saved choice for one invocation.
+
+<Warning>
+Check the **ENDPOINT** column before assuming `embedded` is local. If a login named `embedded` predates the reserved name, the CLI warns and keeps routing commands to that server. Save the login under another name and sign out of the old `embedded` login before using it locally.
+</Warning>
+
+No SDK equivalent. SDKs select the target when they build the runtime handle.
+
+<Warning>
+Each command accepts only the global options that can affect it. An irrelevant option written after the command, such as `boxlite list --registry ...`, is rejected with exit code `2`.
+</Warning>
+
+---
 
 ### `boxlite run`
 
@@ -142,7 +189,12 @@ boxlite run [OPTIONS] <IMAGE> [COMMAND...]
 | `<IMAGE>` | Yes | Image reference, e.g. `alpine:latest` |
 | `[COMMAND...]` | No | Command to run inside the image; defaults to `sh` when omitted (run.rs:150-156) |
 
-`run` reuses the following shared flag groups: process (`-i/-t/-e/-w/-u/--entrypoint`), resources (`--cpus/--memory/--disk-size`), ports (`-p`), volumes (`-v`), network (`--network/--allow-net`), and management (`--name/-d/--rm/--security`). See "Shared flag groups" below.
+`run` reuses the following shared flag groups: process (`-i/-t/-e/-w/-u/--entrypoint`), resources (`--cpus/--memory/--disk-size`), ports (`-p`), volumes (`-v`, `--mount`), network (`--network/--allow-net`), and management (`--name/-d/--rm/--security`). It also accepts `--vmm` and `--rootfs <PATH>`. See "Shared flag groups" below.
+
+| Command | Python | Node | Go | C |
+|---|---|---|---|---|
+| `boxlite run --rm alpine:latest echo hi` | `async with SimpleBox("alpine:latest") as box: await box.exec("echo hi")` | `await box.exec("echo hi")` on a started `Box` | `box.Exec(ctx, "echo hi")` | `boxlite_box_exec` |
+| `boxlite run -d --name mybox alpine:latest sleep 3600` | `SimpleBox("alpine:latest", name="mybox")`, then `await box.start()` | `await runtime.create({ image: "alpine:latest" }, "mybox")`, then `await box.start()` | `rt.Create(ctx, "alpine:latest", WithName("mybox"))`, then `box.Start(ctx)` | `boxlite_create_box`, then `boxlite_start_box` |
 
 ```bash
 # Interactive shell (allocate a TTY)
@@ -203,7 +255,7 @@ boxlite create [OPTIONS] <IMAGE>
 |---|---|---|
 | `<IMAGE>` | Yes | Image reference |
 
-Supports `--name`, `-e/--env`, `-w/--workdir`, `--entrypoint`, plus the resources/ports/volumes/network/management shared flag groups.
+Supports `--name`, `-e/--env`, `-w/--workdir`, `--entrypoint`, `--vmm`, `--rootfs <PATH>` and the shared resource, port, volume and network flags. When restoring with `--checkpoint <CHECKPOINT>`, only `--name` may accompany the checkpoint. The box inherits its saved settings.
 
 ```bash
 BOX_ID=$(boxlite create --name worker alpine:latest)
@@ -211,6 +263,259 @@ echo "created: $BOX_ID"
 boxlite start worker
 boxlite exec worker -- uname -a
 ```
+
+| Command | Python | Node | Go | C |
+|---|---|---|---|---|
+| `boxlite create --name worker alpine:latest` | `box = SimpleBox("alpine:latest", name="worker")`, then `await box.start()` | `await runtime.create({ image: "alpine:latest" }, "worker")` | `rt.Create(ctx, "alpine:latest", WithName("worker"))` | `boxlite_create_box` |
+| `boxlite create --checkpoint worker-clean` | `await rt.create(BoxOptions(checkpoint="worker-clean"))` | `await runtime.create({ checkpoint: "worker-clean" })` | `rt.Create(ctx, "", WithCheckpoint("worker-clean"))` | `boxlite_create_box` with a checkpoint rootfs |
+
+---
+
+### `boxlite resize`
+
+Change CPU, memory, or root disk of a box while it runs, or query its current resources when you pass no target (`src/cli/src/commands/resize.rs`).
+
+```text
+boxlite resize [OPTIONS] <BOX>
+```
+
+| Flag/arg | Description |
+|---|---|
+| `<BOX>` | Required, box ID or name |
+| `--cpus <N>` | Target CPU cores; fractions allowed on Linux with jailer |
+| `--memory <MiB>` (alias `--memory-mib`) | Target memory |
+| `--disk-size <GiB>` (alias `--disk-size-gb`) | Target root disk size, growth only, 1–1024 |
+| `--format <FMT>` | `table` (default), `json`, or `yaml` |
+
+```bash
+boxlite resize mybox --cpus 4 --memory 2048
+
+boxlite resize mybox --format json   # query only: read current resources
+```
+
+<Warning>
+Local resize requires the [Native VMM on Linux x86_64](/manage-sandbox/vmm#resize-a-native-box). A smaller `--disk-size` fails with `cannot shrink disk`.
+</Warning>
+
+| Command | Python | Node | Go | C |
+|---|---|---|---|---|
+| `boxlite resize mybox --cpus 4 --memory 2048` | `await box.resize(cpus=4, memory_mib=2048)` | `await box.resize({ cpus: 4, memoryMib: 2048 })` | `box.Resize(ctx, ResizeOptions{CPUs: &cpus, MemoryMiB: &mib})` | `boxlite_box_resize` |
+| `boxlite resize mybox` (query) | `await box.resize()` | `await box.resize()` | `box.Resize(ctx, ResizeOptions{})` | `boxlite_box_resize` |
+
+---
+
+### `boxlite top` / `attach` / `kill` / `signal`
+
+Inspect and control the commands already running inside a box by **execution ID** (`top.rs`, `attach.rs`, `kill.rs`, `signal.rs`). The main session is listed too.
+
+```text
+boxlite top    [OPTIONS] <BOX>
+boxlite attach [OPTIONS] <BOX> <EXECUTION_ID>
+boxlite kill   <BOX> <EXECUTION_ID>
+boxlite signal <BOX> <EXECUTION_ID> <SIGNAL>
+```
+
+| Command | Flag/arg | Description |
+|---|---|---|
+| `top` | `-q`, `--quiet` | Print execution IDs only (conflicts with `--format`) |
+| `top` | `--format <FMT>` | `table` (default), `json`, or `yaml`; columns ID, TTY, MAIN, STARTED (UNIX MS), COMMAND |
+| `attach` | `--no-stdin` | Attach without sending stdin, to observe only |
+| `signal` | `<SIGNAL>` | Unix signal number, e.g. `15` for SIGTERM |
+
+```bash
+boxlite top mybox
+read -r id  # Paste the execution ID from top and press Enter.
+boxlite attach mybox "$id" --no-stdin
+```
+
+To control a command without attaching, use `boxlite signal mybox "$id" 15` or force termination with `boxlite kill mybox "$id"`. A local `attach` holds the runtime lock. See [Recover a running command](/agent-tools/execution-recovery) for separate examples.
+
+For `kill` and `signal`, first get a control handle with `await box.executions().get(id)` in Python or Node.js, `box.Executions().Get(ctx, id)` in Go, or `boxlite_box_executions_get` in C.
+
+| Command | Python and Node.js | Go | C |
+|---|---|---|---|
+| `top` | `await box.executions().list()` | `box.Executions().List(ctx)` | `boxlite_box_executions_list` |
+| `attach` | `await box.executions().attach(id)` | `box.Executions().Attach(ctx, id, nil)` | `boxlite_box_executions_attach` |
+| `attach --no-stdin` | Pass `stdin=False` in Python or `false` in Node.js as the second argument. | No read-only attach | `boxlite_box_executions_attach_read_only` |
+| `kill` | `await control.kill()` | `control.Kill(ctx)` | `boxlite_execution_kill` |
+| `signal` | `await control.signal(15)` | `control.Signal(ctx, 15)` | `boxlite_execution_signal` |
+
+---
+
+### `boxlite checkpoint`
+
+Create, list, inspect, and delete checkpoints on the selected REST server (`src/cli/src/commands/checkpoint.rs`). Checkpoints are **not supported** on the embedded runtime: without `--url` or a REST context the command exits with `checkpoints are only implemented for REST runtimes`.
+
+| Subcommand | Arguments and flags | Description |
+|---|---|---|
+| `create` | `<SOURCE_BOX> [--name NAME] [--kind disk\|full] [--wait [--timeout SECS]]` | Capture a box; prints the checkpoint ID |
+| `ls` (alias `list`) | `[-q] [--format table\|json\|yaml]` | List checkpoints; table columns ID, NAME, SOURCE, KIND, STATE, SIZE, CREATED |
+| `get` (alias `inspect`) | `<CHECKPOINT> [--format json\|yaml\|table]` | Show one checkpoint; default `json` |
+| `delete` (alias `rm`) | `<CHECKPOINTS...> [-f]` | Remove one or more checkpoints by ID or name; prints each removed key |
+
+`--kind` defaults to `disk`; `full` also captures memory (`memory_size_bytes` in the output). Without `--wait`, a capture still in progress prints a notice on stderr and exits `0`; a failed capture exits `1`. `--timeout` defaults to `300` and accepts `1..86400` seconds. `-f` ignores checkpoints that do not exist.
+
+```bash
+boxlite checkpoint create worker --name worker-clean --wait
+# 8f1c2a34-…
+boxlite checkpoint ls --format json
+boxlite checkpoint get worker-clean
+boxlite create --name worker-2 --checkpoint worker-clean
+boxlite checkpoint delete worker-clean -f
+```
+
+| Command | Python | Node | Go | C |
+|---|---|---|---|---|
+| `boxlite checkpoint create worker --name worker-clean` | `await rt.checkpoints.create("worker", "worker-clean")` | `await rt.checkpoints.create("worker", "worker-clean")` | `rt.Checkpoints().Create(ctx, "worker", "worker-clean")` | `boxlite_checkpoint_create`; `boxlite_checkpoint_create_with_options` for `--kind` |
+| `boxlite checkpoint ls` | `await rt.checkpoints.list()` | `await rt.checkpoints.list()` | `rt.Checkpoints().List(ctx)` | `boxlite_checkpoint_list` |
+| `boxlite checkpoint get worker-clean` | `await rt.checkpoints.get("worker-clean")` | `await rt.checkpoints.get("worker-clean")` | `rt.Checkpoints().Get(ctx, "worker-clean")` | `boxlite_checkpoint_get` |
+| `boxlite checkpoint delete worker-clean -f` | `await rt.checkpoints.remove("worker-clean", True)` | `await rt.checkpoints.remove("worker-clean", true)` | `rt.Checkpoints().Remove(ctx, "worker-clean", true)` | `boxlite_checkpoint_remove` |
+
+Go `Create` captures a disk checkpoint. Use `CreateWithOptions` to select a kind. For `--wait` behavior, poll `get` until the checkpoint is ready or failed. See [Cloud checkpoints](/cloud/checkpoints).
+
+---
+
+### `boxlite mount`
+
+Change the mounts of an existing box (`src/cli/src/commands/mount.rs`). A running box applies the change without a restart; no mount operation starts a stopped box. Runtime mounts require the native VMM on Linux x86_64.
+
+```text
+boxlite mount add      <BOX> --type <volume|bind> --source <SOURCE> --target <PATH> [--sub-path <DIR>] [--read-only]
+boxlite mount rm       <BOX> --target <PATH>
+boxlite mount ls       <BOX> [--format <FMT>]
+boxlite mount inspect  <BOX> --target <PATH> [--format <FMT>]
+```
+
+| Flag | Applies to | Description |
+|---|---|---|
+| `--type <volume\|bind>` | `add` | Required. `volume` mounts a managed volume by name or id; `bind` mounts a host directory |
+| `--source <SOURCE>` | `add` | Required. Managed volume name or id, or host path |
+| `--target <PATH>` (alias `--box-path`) | `add`, `rm`, `inspect` | Guest path |
+| `--sub-path <DIR>` | `add` | One directory inside the managed volume; requires `--type volume` |
+| `--read-only` | `add` | Mount read-only |
+| `--format <FMT>` | `ls`, `inspect` | `table` (default), `json`, or `yaml` |
+
+`add` prints SOURCE, TARGET, MODE and STATE. With `--url`, a bind source refers to a directory on the server host. The server must allow runtime mounts.
+
+```bash
+boxlite mount add trainer --type volume --source subtitle-models --target /data
+boxlite mount ls trainer
+boxlite mount inspect trainer --target /data --format json
+boxlite mount rm trainer --target /data
+```
+
+| Command | Python | Node | Go | C |
+|---|---|---|---|---|
+| `add --type volume` | `box.mount.add` with `managed_volume` | `box.mount.add` with `managedVolume` | `box.Mount().Add` with `ManagedVolume` | `boxlite_box_mount_add_managed_volume` |
+| `add --type bind` | `box.mount.add` | `box.mount.add` | `box.Mount().Add` | `boxlite_box_mount_add` |
+| `ls` | `box.mount.list` | `box.mount.list` | `box.Mount().List` | `boxlite_box_mount_list` |
+| `inspect` | `box.mount.get` | `box.mount.get` | `box.Mount().Get` | `boxlite_box_mount_get` |
+| `rm` | `box.mount.remove` | `box.mount.remove` | `box.Mount().Remove` | `boxlite_box_mount_remove` |
+
+See [Runtime mounts on a running box](/manage-sandbox/volumes#runtime-mounts-on-a-running-box) for examples, states and constraints.
+
+---
+
+### `boxlite ssh`
+
+Prepare a box for SSH and log in with the system `ssh` client as user `box` (`src/cli/src/commands/ssh/mod.rs`). Local and remote boxes are supported. The OpenSSH client must be installed.
+
+```text
+boxlite ssh <BOX>                                  # log in
+boxlite ssh <BOX> --install-ssh-config [--alias NAME] [--overwrite]
+boxlite ssh <BOX> --status | --enable | --disable
+boxlite ssh <BOX> --tunnel [--listen ADDRESS]
+boxlite ssh <BOX> --configure (--ssh-config FILE | --host-key FILE --login NAME --authorized-key FILE...)
+boxlite ssh <BOX> --proxy
+```
+
+| Flag | Description |
+|---|---|
+| `--install-ssh-config` | Install an OpenSSH alias for the box. `--alias` sets the name. `--overwrite` can replace only a BoxLite-managed alias. |
+| `--status` / `--enable` / `--disable` | Print or change guest SSH state as JSON |
+| `--tunnel [--listen ADDRESS]` | Forward a local listener to guest SSH and keep it open. `--listen` defaults to `127.0.0.1:0` |
+| `--configure` | Replace the complete guest SSH configuration and enable SSH. Pass `--ssh-config FILE` (JSON), or `--host-key FILE` with `--login NAME` and `--authorized-key FILE`. |
+| `--proxy` | Serve as an OpenSSH `ProxyCommand` on stdin/stdout |
+
+The operation flags are mutually exclusive.
+
+<Warning>
+Every successful `--configure` disconnects existing SSH clients. Include all accounts and keys you want to keep. This operation does not check the previous host key against the CLI-managed identity.
+</Warning>
+
+For `boxlite ssh <BOX>` and `--install-ssh-config`, the CLI checks the guest host key against its managed identity. A mismatch stops the login or alias installation.
+
+```bash
+boxlite ssh mybox                       # first run generates keys, enables SSH, and logs in
+boxlite ssh mybox --install-ssh-config --alias demo
+ssh demo                                # later logins through the installed alias
+boxlite ssh mybox --status
+boxlite ssh mybox --tunnel --listen 127.0.0.1:2222
+```
+
+| Command | Python (low-level `Box`) | Node | Go | C |
+|---|---|---|---|---|
+| `boxlite ssh mybox --status` | `await box.ssh.status()` | `await box.ssh.status()` | `box.SSH().Status(ctx)` | `boxlite_box_ssh_status` |
+| `boxlite ssh mybox --enable` / `--disable` | `await box.ssh.enable()` / `await box.ssh.disable()` | `await box.ssh.enable()` / `await box.ssh.disable()` | `box.SSH().Enable(ctx)` / `box.SSH().Disable(ctx)` | `boxlite_box_ssh_enable` / `boxlite_box_ssh_disable` |
+| `boxlite ssh mybox --configure --ssh-config ssh.json` | `await box.ssh.configure(SshConfig(...))` | `await box.ssh.configure({...})` | `box.SSH().Configure(ctx, SSHConfig{...})` | `boxlite_box_ssh_configure` |
+| Log in, `--install-ssh-config`, `--tunnel`, `--proxy` | No equivalent | No equivalent | No equivalent | No equivalent |
+
+---
+
+### `boxlite domain`
+
+Bind, list, and unbind the organization's domains on a REST server (`src/cli/src/commands/domain.rs`). A local runtime answers `Unsupported`.
+
+| Subcommand | Arguments and flags | Description |
+|---|---|---|
+| `bind` | `<DOMAIN> --type box --box <BOX> --port <PORT>` | Route an owned hostname to a box port; `--port` is `1..65535` |
+| `bind` | `<DOMAIN> --type app --app <APP> [--env <ENV>]` | Route it to a hosted App; `--env` defaults to `main` |
+| `ls` (alias `list`) | `[-q] [--format table\|json\|yaml]` | List held domains with HOSTNAME, URL, and TARGET |
+| `unbind` | `<DOMAIN>` | Release the route; the hostname stays with your organization |
+
+```bash
+boxlite domain bind demo1.apps.example.com --type box --box mybox --port 3000
+# demo1.apps.example.com → mybox:3000
+# https://demo1.apps.example.com
+boxlite domain ls
+boxlite domain unbind demo1.apps.example.com
+```
+
+The table footer reports how many platform names the organization holds and how many remain.
+
+| Command | Python | Node | Go | C |
+|---|---|---|---|---|
+| `bind` | `rt.domains.bind` | `rt.domains.bind` | `d.Bind` | `boxlite_domain_bind` |
+| `ls` | `rt.domains.list` | `rt.domains.list` | `d.List` | `boxlite_domain_list` |
+| `unbind` | `rt.domains.unbind` | `rt.domains.unbind` | `d.Unbind` | `boxlite_domain_unbind` |
+
+Obtain `d` with `rt.Domains()` in Go or a domain handle with `boxlite_runtime_domains` in C. The SDK App target carries the App reference. Use the CLI to select a specific environment with `--env`.
+
+---
+
+### `boxlite api`
+
+Send one authenticated HTTP request to the selected organization and stream the response body to stdout (`src/cli/src/commands/api.rs`). Use it for platform routes the other commands do not expose.
+
+```text
+boxlite api <METHOD> <PATH> [-i <FILE|->] [-H 'Name: value']... [--content-type <TYPE>] [--accept <TYPE>]
+```
+
+| Arg/flag | Default | Description |
+|---|---|---|
+| `<METHOD>` | — | HTTP method, e.g. `GET` |
+| `<PATH>` | — | Organization-relative path that starts with `/`; a `?query` is forwarded |
+| `-i`, `--input <FILE\|->` | none | Request body from a file, or `-` for stdin |
+| `-H`, `--header <NAME: VALUE>` | — | Extra header (repeatable). `Host` and `Authorization` are rejected: the context selects them |
+| `--content-type <TYPE>` | `application/json` | Sent with a body |
+| `--accept <TYPE>` | `application/json` | `Accept` header |
+
+```bash
+boxlite api GET /apps/shop/envs/main/auth
+boxlite api GET /apps/shop/preview --accept image/jpeg > preview.jpg
+```
+
+No SDK equivalent. In SDK code, use the typed handles on this page instead of raw routes.
 
 ---
 
@@ -638,14 +943,18 @@ The following flag groups are reused across multiple commands (`src/cli/src/cli.
 
 | Flag | Description |
 |---|---|
-| `-v`, `--volume <host:box[:ro\|rw]>` | Mount a volume (repeatable) |
+| `-v`, `--volume <host:box[:ro\|rw]>` | Mount a volume (repeatable); see "Volume mount syntax (CLI-only)" |
+| `--mount <MOUNT>` | Mount a managed volume by explicit type, read-only or below a sub-path (repeatable); conflicts with `-v`. See [Volumes](/manage-sandbox/volumes) |
 
 ### Network (NetworkFlags, cli.rs:438)
 
 | Flag | Description |
 |---|---|
 | `--network <enabled\|disabled>` | Network mode: `enabled` (default, full or allowlisted egress) / `disabled` (no network interface) |
-| `--allow-net <HOST>` | Restrict egress to the listed hosts/IPs (repeatable, implies `enabled`); cannot be combined with `--network disabled` |
+| `--allow-net <RULE>` | Restrict egress to the listed hosts, wildcards, IPs, or CIDRs (repeatable, implies `enabled`); cannot be combined with `--network disabled` |
+| `--deny-net <RULE>` | Deny a destination, overriding `--allow-net` grants (repeatable) |
+| `--inbound <enabled\|disabled>` | Inbound mode: `disabled` (default) / `enabled` (services reachable through the remote proxy) |
+| `--net-tx-kbps <KBPS>` / `--net-rx-kbps <KBPS>` | Cap guest egress / ingress in kilobits per second; local runtime only |
 
 ### Management (ManagementFlags, cli.rs:744)
 
@@ -653,8 +962,19 @@ The following flag groups are reused across multiple commands (`src/cli/src/cli.
 |---|---|---|---|
 | `--name <NAME>` | — | — | Name the sandbox |
 | `-d`, `--detach` | off | — | Run in the background |
-| `--rm` | off | — | Auto-delete the sandbox on exit |
+| `--rm` | off | — | Remove on exit for foreground `run`. Detached boxes ignore `--rm`. |
 | `--security <enable\|disable>` | `enable` | `BOXLITE_SECURITY` | Sandbox security: `enable` (default, full isolation) / `disable` (turn the sandbox off for debugging) |
+| `--auto-stop <DURATION>` | off | — | Stop the box after this much inactivity; seconds, or `30s`, `15m`, `2h`, `7d`. Needs a server |
+| `--auto-delete <DURATION>` | `0` (off) | — | Delete the box this long after it stops. Needs a server; conflicts with `--rm` |
+| `--no-auto-resume` | off | — | Refuse operations that would wake a stopped box; enforced by a server |
+
+### VMM selection (`--vmm`, `run` and `create` only)
+
+`--vmm <libkrun|native>` selects the VMM that runs the box (`VmmArg` in cli.rs). Omit it for the runtime default, `libkrun`. See [VMM backends](/manage-sandbox/vmm) for platform requirements.
+
+| CLI | Python | Node | Go | C |
+|---|---|---|---|---|
+| `boxlite run --vmm native alpine:latest` | `SimpleBox("alpine:latest", advanced=AdvancedBoxOptions(vmm="native"))` | `advanced: { vmm: "native" }` in `JsBoxOptions` | `WithAdvancedOptions(adv)` after `adv.SetVmm(VmmNative)` | `boxlite_advanced_options_set_vmm(opts, "native", &err)` before `boxlite_create_box` |
 
 ---
 
@@ -663,7 +983,8 @@ The following flag groups are reused across multiple commands (`src/cli/src/cli.
 The CLI `-v` uses the **strings** `ro`/`rw` for read/write permission (parsing at cli.rs:591-593), defaulting to `rw`:
 
 ```text
--v hostPath:boxPath[:ro|rw]   # bind mount
+-v hostPath:boxPath[:ro|rw]   # bind mount (host paths start with /, ./, ~ or a drive letter)
+-v volume:boxPath[:ro|rw]     # managed volume by name or id
 -v boxPath[:ro]               # anonymous volume (host-side directory allocated automatically)
 ```
 
@@ -862,3 +1183,6 @@ fi
 - [Network access](/manage-sandbox/network-access)
 - [Volumes](/manage-sandbox/volumes)
 - [Secrets and security](/manage-sandbox/secrets-and-security)
+- [Recover a running command](/agent-tools/execution-recovery): `top`, `attach`, `kill`, `signal` from the SDKs
+- [VMM backends](/manage-sandbox/vmm): `--vmm` selection and resize limits
+- [Snapshots](/manage-sandbox/snapshots)

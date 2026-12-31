@@ -1,0 +1,108 @@
+---
+title: "Choose a virtual machine monitor"
+sidebarTitle: "VMM selection"
+description: "Choose between libkrun and Native for a local box, check the selected VMM and change resource targets."
+---
+
+A virtual machine monitor (VMM) runs the microVM behind each box. Keep the default **libkrun** for a regular local workload. Choose **Native** when you need to mount a dataset after startup or resize a running Linux box.
+
+## Choose a backend
+
+| Local capability | libkrun | Native |
+|---|---|---|
+| Host | Linux x86_64 or ARM64, macOS Apple Silicon | Linux x86_64 with KVM and a Native-enabled build |
+| Selection | Default or `libkrun` | `native` |
+| [Add or remove directories at runtime](/manage-sandbox/volumes#runtime-mounts-on-a-running-box) | No | Yes |
+| Change CPU or memory while running | No | Yes, within the VM's configured limits |
+| Grow the root disk while running | No | Yes |
+| Export and restore a full memory checkpoint | No | Yes, with cgroup v2 |
+
+Choose the VMM when creating the box. Restarting a box preserves its backend. To switch, create another box and transfer the data you need.
+
+The Dashboard has no VMM selector. When using a REST runtime, omit the VMM option even if you want the default. The server controls the backend and the client rejects an explicit selection.
+
+## Select Native
+
+The CLI example creates a box named `build` without starting it. The SDK examples use an existing local runtime, or prepare options for the regular creation call. Use `libkrun` instead of `native` to select the default explicitly.
+
+<CodeGroup>
+```bash CLI
+boxlite create --vmm native --name build alpine:latest sleep 600
+boxlite inspect -f '{{.Vmm}}' build
+
+# Alternatively, start a separate disposable box immediately.
+boxlite run --vmm native --rm alpine:latest nproc
+```
+
+```python Python
+from boxlite import AdvancedBoxOptions, BoxOptions
+
+async def create_native(runtime):
+    options = BoxOptions(image="alpine:latest", cmd=["sleep", "600"],
+                         advanced=AdvancedBoxOptions(vmm="native"))
+    return await runtime.create(options)
+```
+
+```javascript Node.js
+async function createNative(runtime) {
+  return runtime.create({
+    image: "alpine:latest",
+    cmd: ["sleep", "600"],
+    advanced: { vmm: "native" },
+  });
+}
+```
+
+```go Go
+// Import context and github.com/boxlite-ai/boxlite/sdks/go as boxlite.
+func createNative(ctx context.Context, rt *boxlite.Runtime) (*boxlite.Box, error) {
+    advanced, err := boxlite.NewAdvancedBoxOptions()
+    if err != nil { return nil, err }
+    defer advanced.Close()
+    if err := advanced.SetVmm(boxlite.VmmNative); err != nil { return nil, err }
+    return rt.Create(ctx, "alpine:latest", boxlite.WithCmd("sleep", "600"),
+        boxlite.WithAdvancedOptions(advanced))
+}
+```
+
+```c C
+#include <boxlite.h>
+
+// Apply to the options for boxlite_create_box before submitting the request.
+enum BoxliteErrorCode select_native(CBoxliteOptions *opts, CBoxliteError *err) {
+    CAdvancedBoxOptions *advanced = NULL;
+    enum BoxliteErrorCode rc = boxlite_advanced_options_new(&advanced, err);
+    if (rc != Ok) return rc;
+    rc = boxlite_advanced_options_set_vmm(advanced, "native", err);
+    if (rc == Ok) boxlite_options_set_advanced(opts, advanced);
+    boxlite_advanced_options_free(advanced);
+    return rc;
+}
+```
+</CodeGroup>
+
+`inspect` should print `native`. You can also read the local box's `vmm` field through its SDK info call (`Vmm` in Go). A missing value on a remote box means the backend is unknown.
+
+## Resize a Native box
+
+Use `resize` to query a box or set absolute targets. For example, `--memory 1024` requests a total of 1024 MiB. Omitted dimensions keep their existing targets.
+
+```bash
+boxlite resize build
+boxlite resize build --memory 1024
+boxlite start build
+boxlite resize build --memory 2048 --format json
+```
+
+A stopped box uses its saved CPU and memory settings at next boot. A running box has a CPU and memory ceiling. If a target exceeds that ceiling, schedule a stop before changing the allocation. Disk capacity can grow up to 1024 GiB and cannot shrink.
+
+| SDK | Request 2048 MiB on an existing box |
+|---|---|
+| [Python](/reference/python) | `await box.resize(memory_mib=2048)` |
+| [Node.js](/reference/nodejs) | `await box.resize({ memoryMib: 2048 })` |
+| [Go](/reference/go) | Set `m := uint32(2048)` and call `box.Resize(ctx, boxlite.ResizeOptions{MemoryMiB: &m})`. |
+| [C](/reference/c) | Pass `"{\"memory_mib\":2048}"` to `boxlite_box_resize` and drain the runtime for the result. |
+
+When changing several dimensions, a later failure can leave earlier changes in place. Query the box again before retrying. See the [CLI reference](/reference/cli) for CPU and disk flags.
+
+After the example, run `boxlite stop build` and `boxlite rm build` to remove the disposable box.
