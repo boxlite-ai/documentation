@@ -684,13 +684,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = BoxliteOptions {
         home_dir: PathBuf::from("<YOUR_PATH>/boxlite-home"),  // replace with a real path
         image_registries: vec![
-            ImageRegistry::https("ghcr.io/myorg").with_search(true),
+            ImageRegistry::https("ghcr.io").with_search(true),
             ImageRegistry::https("docker.io").with_search(true),
             ImageRegistry::http("registry.local:5000").with_search(true),
             ImageRegistry::https("registry.example.com")
                 .with_skip_verify(true)
                 .with_basic_auth("user", "<YOUR_REGISTRY_PASSWORD>"),  // replace
         ],
+        ..Default::default()
     };
 
     let runtime = BoxliteRuntime::new(options)?;
@@ -699,6 +700,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+To route image pulls through a proxy, set `BoxliteOptions.image_registry_proxy`.
+See [Pull proxy](/guides/image-registry-configuration#pull-proxy) for a Rust example.
 
 `ImageRegistry` constructors: `https(host)` / `http(host)`, chained with `.with_search(bool)` / `.with_skip_verify(bool)` / `.with_basic_auth(user, pass)` / `.with_bearer_auth(token)`.
 

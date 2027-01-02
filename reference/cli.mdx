@@ -699,7 +699,9 @@ boxlite run --rm -v /cache:ro alpine:latest sh                 # anonymous read-
 
 ## Registry configuration
 
-The CLI resolves an unqualified image reference (e.g. `alpine`) into a fully qualified one (e.g. `docker.io/library/alpine:latest`) by searching configured registries in order; the first successful pull wins. Fully qualified references (e.g. `quay.io/prometheus/prometheus:v2.40.1`) always bypass this search and are pulled directly.
+For an unqualified image name such as `alpine`, the CLI searches configured registries in order until a pull succeeds.
+A fully qualified name such as `quay.io/prometheus/prometheus` skips the search.
+[Pull proxy settings](/guides/image-registry-configuration#pull-proxy) apply in both cases.
 
 ### Configuration source priority
 
@@ -711,7 +713,7 @@ Configuration sources are layered, from lowest to highest priority (source `docs
 
 ### JSON config file schema
 
-A `--config` file holds an `image_registries` array. Each entry configures one registry:
+To configure registry search, add an `image_registries` array to your `--config` file. Each entry configures one registry.
 
 ```json
 {
