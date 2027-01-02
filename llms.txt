@@ -45,6 +45,9 @@
 - [Share a desktop with a person in a browser](/human-tools/desktop-access.md): Share a Linux desktop running inside a sandbox with a human, through a browser, with no VNC client to install.
 - [Inspect an in-box browser from your DevTools](/human-tools/browser-access.md): Attach your own Chrome DevTools to a browser running inside a sandbox, to watch or drive it by hand.
 
+### Integrations
+- [Use BoxLite with traceroot](/integrations/traceroot.md): Run the sandbox of the traceroot Agent in a BoxLite box. traceroot is the open-source platform that continuously improves your AI agents.
+
 ### From demo to production
 - [From demo to production](/guides/index.md): What breaks between a working demo and a service other people depend on: error handling, concurrency, deployment, and image supply.
 - [Error handling](/guides/error-handling.md): Tell command failure, timeout, parse failure, and low-level runtime errors apart — and recover from each separately.
