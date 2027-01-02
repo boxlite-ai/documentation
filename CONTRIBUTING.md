@@ -354,6 +354,32 @@ gh run list --repo boxlite-ai/documentation --workflow lighthouse.yml --limit 3
 
 ---
 
+## Scheduled workflow access
+
+The daily summary uses the read-only Actions token to list public SDK pull requests.
+The sync uses its job token to read PRs and mark changes that need no documentation.
+When a docs PR is needed, the BoxLite Docs Sync app opens it so CI starts automatically.
+
+| Setting | Required value |
+| --- | --- |
+| App installation | Only `boxlite-ai/documentation`, with Contents and Pull requests read/write and Metadata read |
+| GitHub Actions [workload federation](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/creating-a-workload-federation-policy-for-a-github-app) | `.github/workflows/sync-from-boxlite.yml` on `main` for `schedule` and `workflow_dispatch` |
+| Repository variable | `DOCS_SYNC_APP_CLIENT_ID` holds the app's public client ID |
+
+After a change, run both checks from this repository.
+
+```bash
+gh workflow run sync-from-boxlite.yml --ref main -f verify_only=true
+gh workflow run daily-pr-summary.yml --ref main -f verify_only=true
+```
+
+Check the run logs for a single-repository App token, a dry-run push and PR counts.
+Verification skips Claude, branch creation, PR creation and email delivery.
+For an authentication failure, check the installation and trust policy above before retrying.
+Suspend the sync app to stop publishing while keeping the daily summary independent.
+
+---
+
 ## Rules of the road
 
 - **Do not push to `main` directly.** Production is "merge the PR". Note that
